@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="52" height="64" viewBox="0 0 52 64">
+  <path d="M26 2 C12.7 2 2 12.7 2 26 C2 43.5 26 62 26 62 C26 62 50 43.5 50 26 C50 12.7 39.3 2 26 2 Z" fill="#0284c7" stroke="#ffffff" stroke-width="3"/>
+  <circle cx="26" cy="25" r="14" fill="#ffffff"/>
+  <text x="26" y="30" text-anchor="middle" font-family="Arial, sans-serif" font-size="14" font-weight="700" fill="#0284c7">UT</text>
+</svg>

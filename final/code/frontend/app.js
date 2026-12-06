@@ -6,15 +6,38 @@ const OPEN_METEO_URL =
 const THREE_DBAG_TILESET =
   "https://3dbag.fsn1.your-objectstorage.com/v20250903/cesium3dtiles/lod22/tileset.json";
 
+const BASEMAPS = {
+  voyager: () =>
+    new Cesium.UrlTemplateImageryProvider({
+      url: "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png",
+      subdomains: ["a", "b", "c", "d"],
+      credit: "CartoDB Voyager / OpenStreetMap",
+    }),
+  dark: () =>
+    new Cesium.UrlTemplateImageryProvider({
+      url: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png",
+      subdomains: ["a", "b", "c", "d"],
+      credit: "CartoDB Dark Matter / OpenStreetMap",
+    }),
+  aerial: () =>
+    new Cesium.UrlTemplateImageryProvider({
+      url: "https://service.pdok.nl/hwh/luchtfotorgb/wmts/v1_0/Actueel_orthoHR/EPSG:3857/{z}/{x}/{y}.jpeg",
+      credit: "PDOK Luchtfoto HR (Netherlands)",
+    }),
+  osm: () =>
+    new Cesium.OpenStreetMapImageryProvider({
+      url: "https://tile.openstreetmap.org/",
+    }),
+};
+
 const HUBS = {
-  ut: { name: "UT / Kennispark", lon: 6.8520, lat: 52.2390, alt: 18 },
-  mst: { name: "MST Lab Pad", lon: 6.8920, lat: 52.2172, alt: 25 },
+  ut: { name: "UT / Kennispark", lon: 6.8520, lat: 52.2390, alt: 16, icon: "assets/hub-ut.svg" },
+  mst: { name: "MST Lab Pad", lon: 6.8920, lat: 52.2172, alt: 20, icon: "assets/hub-mst.svg" },
 };
 
 const HELIPAD = { lon: 6.8892, lat: 52.2152, radiusM: 210, maxAltM: 150 };
 const EVENT_NFZ = { lon: 6.8850, lat: 52.2225, radiusM: 220, maxAltM: 140 };
 const ALT_LAYERS = [40, 60, 80, 100, 120];
-// Align 3DBAG ellipsoidal tiles (~36m NAP + 43m geoid) flush with the 0m OSM base map
 const TILESET_GROUND_OFFSET_M = -78.0;
 
 const DRONES = {
@@ -25,9 +48,7 @@ const DRONES = {
 Cesium.Ion.defaultAccessToken = "";
 
 const viewer = new Cesium.Viewer("cesiumContainer", {
-  baseLayer: new Cesium.ImageryLayer(
-    new Cesium.OpenStreetMapImageryProvider({ url: "https://tile.openstreetmap.org/" })
-  ),
+  baseLayer: new Cesium.ImageryLayer(BASEMAPS.voyager()),
   baseLayerPicker: false,
   geocoder: false,
   homeButton: true,
@@ -94,9 +115,24 @@ const layerGroups = {
   helipadEntity: null,
   eventNfzEntity: null,
   droneEntity: null,
+  droneShadowEntity: null,
   tetherEntity: null,
   tileset: null,
 };
+
+function switchBasemap(key) {
+  if (!BASEMAPS[key]) return;
+  viewer.imageryLayers.removeAll();
+  viewer.imageryLayers.addImageryProvider(BASEMAPS[key]());
+  document.querySelectorAll(".basemap-btn").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.map === key);
+  });
+  // Soften risk heatmap opacity slightly on aerial photography
+  if (layerGroups.riskEntity) {
+    layerGroups.riskEntity.rectangle.material.color =
+      key === "aerial" ? Cesium.Color.WHITE.withAlpha(0.75) : Cesium.Color.WHITE;
+  }
+}
 
 function haversineM(lon1, lat1, lon2, lat2) {
   const R = 6371000;
@@ -135,22 +171,30 @@ function addStaticHubs() {
   Object.values(HUBS).forEach((hub, i) => {
     viewer.entities.add({
       name: hub.name,
-      position: Cesium.Cartesian3.fromDegrees(hub.lon, hub.lat, hub.alt),
-      cylinder: {
-        length: 6,
-        topRadius: 18,
-        bottomRadius: 22,
-        material: (i === 0 ? Cesium.Color.DODGERBLUE : Cesium.Color.LIMEGREEN).withAlpha(0.85),
+      position: Cesium.Cartesian3.fromDegrees(hub.lon, hub.lat, hub.alt + 4),
+      billboard: {
+        image: hub.icon,
+        width: 36,
+        height: 44,
+        verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
+        disableDepthTestDistance: Number.POSITIVE_INFINITY,
+      },
+      ellipse: {
+        semiMajorAxis: 34,
+        semiMinorAxis: 34,
+        height: 1.0,
+        material: (i === 0 ? Cesium.Color.DODGERBLUE : Cesium.Color.LIMEGREEN).withAlpha(0.25),
         outline: true,
-        outlineColor: Cesium.Color.WHITE,
+        outlineColor: i === 0 ? Cesium.Color.DODGERBLUE : Cesium.Color.LIMEGREEN,
       },
       label: {
         text: hub.name,
         font: "600 12px sans-serif",
-        pixelOffset: new Cesium.Cartesian2(0, -24),
+        pixelOffset: new Cesium.Cartesian2(0, -50),
         fillColor: Cesium.Color.WHITE,
         showBackground: true,
         backgroundColor: Cesium.Color.fromCssColorString("#0f172a").withAlpha(0.88),
+        disableDepthTestDistance: Number.POSITIVE_INFINITY,
       },
     });
   });
@@ -162,9 +206,9 @@ function addStaticHubs() {
       length: HELIPAD.maxAltM,
       topRadius: HELIPAD.radiusM,
       bottomRadius: HELIPAD.radiusM,
-      material: Cesium.Color.RED.withAlpha(0.16),
+      material: Cesium.Color.RED.withAlpha(0.15),
       outline: true,
-      outlineColor: Cesium.Color.RED.withAlpha(0.8),
+      outlineColor: Cesium.Color.RED.withAlpha(0.85),
     },
   });
 
@@ -198,13 +242,13 @@ function buildSmoothRiskHeatmap() {
       const p = (r * g.cols + c) * 4;
       let red, grn, blu, alp;
       if (val < 2.2) {
-        red = 34; grn = 197; blu = 94; alp = 85;
+        red = 34; grn = 197; blu = 94; alp = 75;
       } else if (val < 5.5) {
         const t = (val - 2.2) / 3.3;
         red = Math.round(234 + t * 15);
         grn = Math.round(179 - t * 64);
         blu = 8;
-        alp = 95;
+        alp = 90;
       } else {
         const t = Math.min(1, (val - 5.5) / 4.5);
         red = 239;
@@ -246,20 +290,21 @@ function buildSensitiveMarkers() {
   viewer.entities.suspendEvents();
   try {
     state.sensitiveZones.forEach((z) => {
+      const iconPath = z.category === "hospital" ? "assets/hospital.svg" : "assets/school.svg";
       const ent = viewer.entities.add({
         name: `${z.name} (${z.category})`,
-        position: Cesium.Cartesian3.fromDegrees(z.lon, z.lat, 28),
+        position: Cesium.Cartesian3.fromDegrees(z.lon, z.lat, 24),
         show: false,
-        point: {
-          pixelSize: 8,
-          color: z.category === "hospital" ? Cesium.Color.MAGENTA : Cesium.Color.ORANGE,
-          outlineColor: Cesium.Color.WHITE,
-          outlineWidth: 1.5,
+        billboard: {
+          image: iconPath,
+          width: 22,
+          height: 22,
+          disableDepthTestDistance: Number.POSITIVE_INFINITY,
         },
         label: {
           text: z.name,
           font: "10.5px sans-serif",
-          pixelOffset: new Cesium.Cartesian2(0, -14),
+          pixelOffset: new Cesium.Cartesian2(0, -18),
           fillColor: Cesium.Color.WHITE,
           showBackground: true,
           backgroundColor: Cesium.Color.BLACK.withAlpha(0.75),
@@ -557,8 +602,6 @@ function drawElevationProfile(points, progress = null) {
 
   const toX = (i) => padX + (i / (points.length - 1)) * (W - 2 * padX);
   const toY = (v) => H - padY - (Math.max(0, Math.min(maxAlt, v)) / maxAlt) * (H - 2 * padY);
-
-  // Relative terrain baseline (groundM - minGround) so visual elevation + obstacles stay clear
   const minG = Math.min(...points.map((p) => p.groundM));
 
   let gndArea = `M ${toX(0)} ${H - padY}`;
@@ -568,11 +611,9 @@ function drawElevationProfile(points, progress = null) {
   points.forEach((p, i) => {
     const x = toX(i).toFixed(1);
     const relG = p.groundM - minG;
-    const obsTop = relG + p.obsM;
-    const fltTop = relG + p.agl;
     gndArea += ` L ${x} ${toY(relG).toFixed(1)}`;
-    obsPath += (i === 0 ? "M" : "L") + ` ${x} ${toY(obsTop).toFixed(1)}`;
-    fltPath += (i === 0 ? "M" : "L") + ` ${x} ${toY(fltTop).toFixed(1)}`;
+    obsPath += (i === 0 ? "M" : "L") + ` ${x} ${toY(relG + p.obsM).toFixed(1)}`;
+    fltPath += (i === 0 ? "M" : "L") + ` ${x} ${toY(relG + p.agl).toFixed(1)}`;
   });
   gndArea += ` L ${toX(points.length - 1)} ${H - padY} Z`;
 
@@ -624,7 +665,7 @@ function updateUIAndRender() {
   const naiveRoute = solve3DCorridor([], 0.0, wind);
   state.currentRoute = route;
 
-  ["routeEntity", "wallEntity", "compareEntity", "droneEntity", "tetherEntity"].forEach((k) => {
+  ["routeEntity", "wallEntity", "compareEntity", "droneEntity", "droneShadowEntity", "tetherEntity"].forEach((k) => {
     if (layerGroups[k]) {
       viewer.entities.remove(layerGroups[k]);
       layerGroups[k] = null;
@@ -638,15 +679,16 @@ function updateUIAndRender() {
 
   const bigMetric = document.getElementById("metric-flight-time");
   const savedMetric = document.getElementById("metric-time-saved");
+  const explainEl = document.getElementById("route-explanation");
 
   if (!route) {
     bigMetric.textContent = "NO PATH";
     bigMetric.className = "big-metric hold";
     savedMetric.textContent = "Corridor blocked by active exclusion zones";
+    explainEl.textContent = "Current no-fly constraints completely block all corridors between UT and MST.";
     return;
   }
 
-  // Render unoptimized baseline for comparison
   if (naiveRoute) {
     const naivePos = naiveRoute.points.flatMap((p) => [p.lon, p.lat, p.agl]);
     layerGroups.compareEntity = viewer.entities.add({
@@ -663,7 +705,6 @@ function updateUIAndRender() {
     });
   }
 
-  // Compute wind-adjusted flight time
   const dir = document.getElementById("direction-select").value;
   const bearingRad = dir === "ut_to_mst" ? Math.atan2(0.0388, -0.0228) : Math.atan2(-0.0388, 0.0228);
   const windToRad = ((wind.dir80 + 180) % 360) * (Math.PI / 180);
@@ -682,7 +723,7 @@ function updateUIAndRender() {
       width: 6,
       material: weatherHold
         ? new Cesium.PolylineDashMaterialProperty({ color: Cesium.Color.RED, dashLength: 12 })
-        : new Cesium.PolylineGlowMaterialProperty({ glowPower: 0.22, color: Cesium.Color.DEEPSKYBLUE }),
+        : new Cesium.PolylineGlowMaterialProperty({ glowPower: 0.25, color: Cesium.Color.DEEPSKYBLUE }),
     },
   });
 
@@ -716,10 +757,12 @@ function updateUIAndRender() {
     }],
   };
 
+  const dropRisk = naiveRoute ? Math.max(0, naiveRoute.highRiskPct - route.highRiskPct) : 0;
   if (weatherHold) {
     bigMetric.textContent = "WEATHER HOLD";
     bigMetric.className = "big-metric hold";
     savedMetric.textContent = `Gusts exceed ${drone.maxWind} m/s; dispatch ambulance`;
+    explainEl.textContent = `Flight grounded: gusts (${wind.gusts.toFixed(1)} m/s) exceed ${drone.name}'s ${drone.maxWind} m/s threshold. Ground ambulance remains fastest safe option (${Math.floor(roadEtaSec / 60)}m ${roadEtaSec % 60}s).`;
   } else {
     const savedSec = roadEtaSec - flightSec;
     bigMetric.textContent = `${Math.floor(flightSec / 60)}m ${flightSec % 60}s`;
@@ -727,20 +770,18 @@ function updateUIAndRender() {
     savedMetric.textContent = savedSec > 0
       ? `${Math.floor(savedSec / 60)}m ${savedSec % 60}s faster than road (${Math.round((savedSec / roadEtaSec) * 100)}%)`
       : "Road transport competitive";
+
+    const helipadNote = document.getElementById("toggle-helipad").checked ? "skirts the active MST helipad buffer, " : "";
+    const eventNote = document.getElementById("toggle-event-nfz").checked ? "detours around the Stationsplein event zone, " : "";
+    explainEl.textContent =
+      `Cruises at ${route.avgAlt.toFixed(0)} m AGL (${route.minClearance.toFixed(1)} m above buildings/trees), ${helipadNote}${eventNote}and reduces high-risk school/center overflight by ${dropRisk.toFixed(1)}% compared to the naive shortest path.`;
   }
 
   document.getElementById("m-dist").textContent = `${route.distKm.toFixed(2)} km`;
   document.getElementById("m-alt").textContent = `${route.avgAlt.toFixed(0)} m AGL`;
   document.getElementById("m-clear").textContent = `${route.minClearance.toFixed(1)} m`;
   document.getElementById("m-highrisk").textContent = `${route.highRiskPct.toFixed(1)}%`;
-
-  if (naiveRoute && naiveRoute.highRiskPct > 0) {
-    const drop = Math.max(0, naiveRoute.highRiskPct - route.highRiskPct);
-    document.getElementById("m-risk-gain").textContent = `-${drop.toFixed(1)}% overflight`;
-  } else {
-    document.getElementById("m-risk-gain").textContent = "Optimal";
-  }
-
+  document.getElementById("m-risk-gain").textContent = dropRisk > 0 ? `-${dropRisk.toFixed(1)}% overflight` : "Optimal";
   document.getElementById("m-wakes").textContent = `${route.wakesAvoided} active`;
   const windSign = tailwindMs >= 0 ? "+" : "";
   document.getElementById("m-wind-eff").textContent = `${windSign}${tailwindMs.toFixed(1)} m/s`;
@@ -749,30 +790,46 @@ function updateUIAndRender() {
 
   drawElevationProfile(route.points, null);
 
-  // Spawn drone marker + altitude tether at origin
+  // Spawn custom SVG Medical VTOL Drone billboard + ground shadow ring + tether
   const p0 = route.points[0];
+  const p1 = route.points[1] || p0;
+  const initHdg = bearingDeg(p0.lon, p0.lat, p1.lon, p1.lat);
   layerGroups.droneEntity = viewer.entities.add({
-    name: `${drone.name} (Simulated)`,
+    name: `${drone.name} (Medical VTOL)`,
     position: Cesium.Cartesian3.fromDegrees(p0.lon, p0.lat, p0.agl),
-    box: {
-      dimensions: new Cesium.Cartesian3(14, 14, 4),
-      material: Cesium.Color.CYAN,
-      outline: true,
-      outlineColor: Cesium.Color.WHITE,
+    billboard: {
+      image: "assets/drone.svg",
+      width: 54,
+      height: 54,
+      rotation: -Cesium.Math.toRadians(initHdg),
+      disableDepthTestDistance: Number.POSITIVE_INFINITY,
     },
     label: {
       text: `${Math.round(p0.agl)} m AGL`,
       font: "600 11px sans-serif",
-      pixelOffset: new Cesium.Cartesian2(0, -20),
+      pixelOffset: new Cesium.Cartesian2(0, -34),
       fillColor: Cesium.Color.WHITE,
       showBackground: true,
       backgroundColor: Cesium.Color.fromCssColorString("#0284c7"),
+      disableDepthTestDistance: Number.POSITIVE_INFINITY,
+    },
+  });
+
+  layerGroups.droneShadowEntity = viewer.entities.add({
+    position: Cesium.Cartesian3.fromDegrees(p0.lon, p0.lat, 1.0),
+    ellipse: {
+      semiMajorAxis: 20,
+      semiMinorAxis: 20,
+      height: 1.0,
+      material: Cesium.Color.DEEPSKYBLUE.withAlpha(0.28),
+      outline: true,
+      outlineColor: Cesium.Color.CYAN,
     },
   });
 
   layerGroups.tetherEntity = viewer.entities.add({
     polyline: {
-      positions: Cesium.Cartesian3.fromDegreesArrayHeights([p0.lon, p0.lat, 0.5, p0.lon, p0.lat, p0.agl]),
+      positions: Cesium.Cartesian3.fromDegreesArrayHeights([p0.lon, p0.lat, 1.0, p0.lon, p0.lat, p0.agl]),
       width: 2,
       material: new Cesium.PolylineDashMaterialProperty({ color: Cesium.Color.CYAN, dashLength: 8 }),
     },
@@ -783,7 +840,7 @@ function stopFlightAnimation() {
   state.isPlaying = false;
   if (state.animHandle) cancelAnimationFrame(state.animHandle);
   state.animHandle = null;
-  document.getElementById("btn-play").textContent = "Play 3D Flight Simulation";
+  document.getElementById("btn-play").textContent = "Launch 3D Drone Simulation";
   document.getElementById("flight-hud").classList.add("hidden");
   viewer.trackedEntity = undefined;
 }
@@ -806,7 +863,6 @@ function toggleFlightAnimation() {
   }
 
   const pts = state.currentRoute.points;
-  // ~18s visual fly-through (time-compressed ~12x real flight)
   const simDurationMs = 18000;
 
   function step(now) {
@@ -832,16 +888,12 @@ function toggleFlightAnimation() {
     const agl = a.agl + (b.agl - a.agl) * t;
     const hdg = bearingDeg(a.lon, a.lat, b.lon, b.lat);
 
-    const pos = Cesium.Cartesian3.fromDegrees(lon, lat, agl);
-    layerGroups.droneEntity.position = pos;
-    layerGroups.droneEntity.orientation = Cesium.Transforms.headingPitchRollQuaternion(
-      pos,
-      new Cesium.HeadingPitchRoll((hdg * Math.PI) / 180, 0, 0)
-    );
+    layerGroups.droneEntity.position = Cesium.Cartesian3.fromDegrees(lon, lat, agl);
+    layerGroups.droneEntity.billboard.rotation = -Cesium.Math.toRadians(hdg);
     layerGroups.droneEntity.label.text = `${Math.round(agl)} m AGL`;
-
+    layerGroups.droneShadowEntity.position = Cesium.Cartesian3.fromDegrees(lon, lat, 1.0);
     layerGroups.tetherEntity.polyline.positions = Cesium.Cartesian3.fromDegreesArrayHeights([
-      lon, lat, 0.5, lon, lat, agl,
+      lon, lat, 1.0, lon, lat, agl,
     ]);
 
     const batPct = Math.max(68, Math.round(100 - state.animProgress * 22));
@@ -885,10 +937,37 @@ mapClickHandler.setInputAction((movement) => {
 
   state.placingNfz = false;
   document.getElementById("btn-place-nfz").classList.remove("active");
-  document.getElementById("btn-place-nfz").textContent = "Drop Custom No-Fly on Map";
+  document.getElementById("btn-place-nfz").textContent = "Drop Custom No-Fly Zone";
   document.getElementById("cesiumContainer").classList.remove("placing-cursor");
   updateUIAndRender();
 }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
+
+// Quick Scenario Presets
+function applyPreset(name) {
+  document.querySelectorAll(".preset-btn").forEach((b) => b.classList.remove("active"));
+  if (name === "clear") {
+    document.getElementById("preset-clear").classList.add("active");
+    document.getElementById("toggle-helipad").checked = true;
+    document.getElementById("toggle-event-nfz").checked = false;
+    document.getElementById("toggle-gust-sim").checked = false;
+    document.getElementById("gust-slider-wrap").classList.add("hidden");
+  } else if (name === "storm") {
+    document.getElementById("preset-storm").classList.add("active");
+    document.getElementById("toggle-gust-sim").checked = true;
+    document.getElementById("gust-slider").value = "14.0";
+    document.getElementById("gust-slider-val").textContent = "14.0 m/s";
+    document.getElementById("gust-slider-wrap").classList.remove("hidden");
+  } else if (name === "detour") {
+    document.getElementById("preset-detour").classList.add("active");
+    document.getElementById("toggle-helipad").checked = true;
+    document.getElementById("toggle-event-nfz").checked = true;
+    document.getElementById("toggle-gust-sim").checked = false;
+    document.getElementById("gust-slider-wrap").classList.add("hidden");
+  }
+  if (layerGroups.helipadEntity) layerGroups.helipadEntity.show = document.getElementById("toggle-helipad").checked;
+  if (layerGroups.eventNfzEntity) layerGroups.eventNfzEntity.show = document.getElementById("toggle-event-nfz").checked;
+  updateUIAndRender();
+}
 
 async function fetchWithTimeout(url, timeoutMs = 3500) {
   const ctrl = new AbortController();
@@ -997,6 +1076,17 @@ async function init() {
 }
 
 // Event bindings
+document.getElementById("preset-clear").addEventListener("click", () => applyPreset("clear"));
+document.getElementById("preset-storm").addEventListener("click", () => applyPreset("storm"));
+document.getElementById("preset-detour").addEventListener("click", () => applyPreset("detour"));
+
+document.getElementById("btn-layers-toggle").addEventListener("click", () => {
+  document.getElementById("layers-drawer").classList.toggle("hidden");
+});
+document.querySelectorAll(".basemap-btn").forEach((btn) => {
+  btn.addEventListener("click", () => switchBasemap(btn.dataset.map));
+});
+
 document.getElementById("risk-weight").addEventListener("input", (e) => {
   document.getElementById("risk-weight-label").textContent = `${e.target.value}% Risk`;
 });
@@ -1016,7 +1106,7 @@ document.getElementById("btn-place-nfz").addEventListener("click", () => {
   state.placingNfz = !state.placingNfz;
   const btn = document.getElementById("btn-place-nfz");
   btn.classList.toggle("active", state.placingNfz);
-  btn.textContent = state.placingNfz ? "Click Map to Place..." : "Drop Custom No-Fly on Map";
+  btn.textContent = state.placingNfz ? "Click Map to Place..." : "Drop Custom No-Fly Zone";
   document.getElementById("cesiumContainer").classList.toggle("placing-cursor", state.placingNfz);
 });
 document.getElementById("btn-clear-nfz").addEventListener("click", () => {

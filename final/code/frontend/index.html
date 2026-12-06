@@ -13,7 +13,7 @@
   <header class="topbar">
     <div class="brand-wrap">
       <span class="brand">Enschede 3D Medical Drone Corridor</span>
-      <span class="sub-brand">UT / Kennispark - MST Hospital (SORA Digital Twin)</span>
+      <span class="sub-brand">UT / Kennispark to MST Hospital</span>
     </div>
     <div id="weather-banner" class="weather-banner">Loading Open-Meteo wind telemetry...</div>
     <div id="status-badge" class="badge cleared">INITIALIZING</div>
@@ -21,45 +21,55 @@
 
   <main class="layout">
     <aside class="panel left">
-      <h2>Mission &amp; Optimization</h2>
+      <div class="panel-header">
+        <h2>Mission Control</h2>
+        <span class="pill-tag">3D SORA Twin</span>
+      </div>
+
+      <div class="section-label">QUICK DEMO SCENARIOS</div>
+      <div class="preset-grid">
+        <button id="preset-clear" class="preset-btn active" type="button">Normal Clear</button>
+        <button id="preset-storm" class="preset-btn" type="button">Storm (14 m/s)</button>
+        <button id="preset-detour" class="preset-btn" type="button">Helipad + Event</button>
+      </div>
 
       <label>Corridor Direction
         <select id="direction-select">
-          <option value="ut_to_mst">UT / Kennispark -> MST Hospital</option>
-          <option value="mst_to_ut">MST Hospital -> UT / Kennispark</option>
+          <option value="ut_to_mst">UT / Kennispark -&gt; MST Hospital</option>
+          <option value="mst_to_ut">MST Hospital -&gt; UT / Kennispark</option>
         </select>
       </label>
 
-      <label>Aircraft Profile
+      <label>Medical Drone Aircraft
         <select id="drone-select">
           <option value="avy_aera">Avy Aera VTOL (max 12.5 m/s)</option>
           <option value="rigitech_eiger">RigiTech Eiger (max 15.0 m/s)</option>
         </select>
       </label>
 
-      <label>SORA Optimization Weight: <span id="risk-weight-label" class="inline-val">65% Risk</span>
+      <label>Safety vs. Speed Balance: <span id="risk-weight-label" class="inline-val">65% Risk</span>
         <input type="range" id="risk-weight" min="0" max="100" value="65" />
-        <div class="range-ends"><span>Shortest Time</span><span>Lowest SORA Risk</span></div>
+        <div class="range-ends"><span>Fastest Route</span><span>Lowest Ground Risk</span></div>
       </label>
 
-      <div class="section-label">DYNAMIC HAZARD SCENARIOS</div>
-      <label class="check">
+      <div class="section-label">AIRSPACE &amp; WEATHER HAZARDS</div>
+      <label class="switch-row">
+        <span>MST Trauma Helipad Active (210 m)</span>
         <input type="checkbox" id="toggle-helipad" checked />
-        MST Trauma Helicopter Active (210 m)
       </label>
-      <label class="check">
+      <label class="switch-row">
+        <span>Event No-Fly (Stationsplein)</span>
         <input type="checkbox" id="toggle-event-nfz" />
-        Event No-Fly Zone (Stationsplein)
       </label>
 
       <div class="interactive-nfz-row">
-        <button id="btn-place-nfz" class="btn-tool" type="button">Drop Custom No-Fly on Map</button>
+        <button id="btn-place-nfz" class="btn-tool" type="button">Drop Custom No-Fly Zone</button>
         <button id="btn-clear-nfz" class="btn-tool-sm" type="button">Clear (<span id="custom-nfz-count">0</span>)</button>
       </div>
 
-      <label class="check">
+      <label class="switch-row">
+        <span>Simulate Wind &amp; Gusts</span>
         <input type="checkbox" id="toggle-gust-sim" />
-        Override Wind Gust &amp; Direction
       </label>
       <div id="gust-slider-wrap" class="sim-controls hidden">
         <div class="sim-row">
@@ -74,53 +84,70 @@
         </div>
       </div>
 
-      <div class="section-label">3D LAYERS</div>
-      <label class="check">
-        <input type="checkbox" id="toggle-3dbag" checked />
-        3DBAG Buildings (LoD2.2, Height-Styled)
-      </label>
-      <label class="check">
-        <input type="checkbox" id="toggle-risk-grid" checked />
-        SORA Ground-Risk Heatmap (50 m)
-      </label>
-      <label class="check">
-        <input type="checkbox" id="toggle-wakes" checked />
-        3D Rotating Wake Zones
-      </label>
-      <label class="check">
-        <input type="checkbox" id="toggle-compare" checked />
-        Unoptimized Shortest Baseline
-      </label>
-      <label class="check">
-        <input type="checkbox" id="toggle-schools" />
-        Schools &amp; Hospitals (OSM)
-      </label>
-      <label class="check">
-        <input type="checkbox" id="toggle-road" checked />
-        Ground Ambulance Route (OSM)
-      </label>
-
-      <button id="btn-compute" class="btn-primary">Recompute 3D Corridor</button>
-      <button id="btn-play" class="btn-dark">Play 3D Flight Simulation</button>
+      <div class="action-stack">
+        <button id="btn-compute" class="btn-primary">Recompute 3D Corridor</button>
+        <button id="btn-play" class="btn-dark">Launch 3D Drone Simulation</button>
+      </div>
     </aside>
 
     <section class="center-wrap">
       <div id="cesiumContainer" class="viewport"></div>
 
+      <!-- Floating Map & Layer Toggle Widget -->
+      <div class="layers-widget">
+        <button id="btn-layers-toggle" class="layers-trigger" type="button">
+          Map Style &amp; Layers
+        </button>
+        <div id="layers-drawer" class="layers-drawer">
+          <div class="drawer-section">BASE MAP</div>
+          <div class="basemap-grid">
+            <button class="basemap-btn active" data-map="voyager" type="button">Clean Map</button>
+            <button class="basemap-btn" data-map="dark" type="button">Dark Mode</button>
+            <button class="basemap-btn" data-map="aerial" type="button">PDOK Aerial</button>
+            <button class="basemap-btn" data-map="osm" type="button">Street OSM</button>
+          </div>
+          <div class="drawer-section">3D TWIN LAYERS</div>
+          <label class="switch-row compact">
+            <span>3DBAG Buildings (LoD2.2)</span>
+            <input type="checkbox" id="toggle-3dbag" checked />
+          </label>
+          <label class="switch-row compact">
+            <span>SORA Risk Heatmap</span>
+            <input type="checkbox" id="toggle-risk-grid" checked />
+          </label>
+          <label class="switch-row compact">
+            <span>3D Building Wake Zones</span>
+            <input type="checkbox" id="toggle-wakes" checked />
+          </label>
+          <label class="switch-row compact">
+            <span>Shortest-Only Baseline</span>
+            <input type="checkbox" id="toggle-compare" checked />
+          </label>
+          <label class="switch-row compact">
+            <span>Schools &amp; Hospitals</span>
+            <input type="checkbox" id="toggle-schools" />
+          </label>
+          <label class="switch-row compact">
+            <span>Ambulance Road Route</span>
+            <input type="checkbox" id="toggle-road" checked />
+          </label>
+        </div>
+      </div>
+
       <div class="legend-card">
-        <div class="legend-title">SORA Risk &amp; 3D Layers</div>
+        <div class="legend-title">Map Legend</div>
         <div><span class="swatch low"></span>Low Risk (Parks / Canal)</div>
         <div><span class="swatch med"></span>Medium Risk (Residential)</div>
         <div><span class="swatch high"></span>High Risk (Schools / Center)</div>
         <div><span class="swatch wake"></span>Rotating Building Wake</div>
-        <div><span class="swatch nfz"></span>Active Airspace Buffer</div>
+        <div><span class="swatch nfz"></span>Helipad / No-Fly Zone</div>
         <div><span class="swatch opt"></span>Optimized 3D Corridor</div>
         <div><span class="swatch base"></span>Unoptimized Baseline</div>
       </div>
 
       <div id="flight-hud" class="flight-hud hidden">
         <div class="hud-item"><span>ALTITUDE</span><strong id="hud-alt">--</strong></div>
-        <div class="hud-item"><span>GROUNDSPEED</span><strong id="hud-spd">--</strong></div>
+        <div class="hud-item"><span>SPEED</span><strong id="hud-spd">--</strong></div>
         <div class="hud-item"><span>HEADING</span><strong id="hud-hdg">--</strong></div>
         <div class="hud-item"><span>BATTERY</span><strong id="hud-bat">100%</strong></div>
       </div>
@@ -129,56 +156,62 @@
         <div class="cam-btns">
           <button id="cam-overview" class="cam-btn active">Overview</button>
           <button id="cam-corridor" class="cam-btn">Corridor Tilt</button>
-          <button id="cam-chase" class="cam-btn">Chase Cam</button>
+          <button id="cam-chase" class="cam-btn">Chase Drone</button>
         </div>
         <div id="flight-progress-text" class="progress-text">Ready: 0%</div>
       </div>
     </section>
 
     <aside class="panel right">
-      <h2>Optimization &amp; Telemetry</h2>
+      <div class="panel-header">
+        <h2>Route Insights</h2>
+        <span class="pill-tag light">Live Analysis</span>
+      </div>
 
-      <div class="card">
-        <div class="card-title">DELIVERY TIME COMPARISON</div>
+      <div class="card hero-card">
+        <div class="card-title">DELIVERY TIME VS. ROAD AMBULANCE</div>
         <div id="metric-flight-time" class="big-metric">--</div>
         <div id="metric-road-time" class="small-metric">Ambulance Baseline: --</div>
         <div id="metric-time-saved" class="accent-metric">--</div>
       </div>
 
+      <div class="card explain-card">
+        <div class="card-title">WHY THIS 3D ROUTE?</div>
+        <p id="route-explanation" class="explain-text">Computing optimal corridor...</p>
+      </div>
+
       <div class="card">
-        <div class="card-title">3D ELEVATION &amp; CLEARANCE PROFILE</div>
+        <div class="card-title">3D ELEVATION &amp; OBSTACLE PROFILE</div>
         <svg id="profile-chart" viewBox="0 0 260 96" class="profile-svg" aria-label="3D Elevation Profile"></svg>
         <div class="profile-legend">
-          <span><i class="dot-path"></i>Flight Alt</span>
-          <span><i class="dot-obs"></i>Obstacles + 15m</span>
-          <span><i class="dot-gnd"></i>Terrain</span>
+          <span><i class="dot-path"></i>Drone Alt</span>
+          <span><i class="dot-obs"></i>Buildings/Trees</span>
+          <span><i class="dot-gnd"></i>Ground</span>
         </div>
       </div>
 
       <div class="card">
-        <div class="card-title">SORA OPTIMIZATION GAIN</div>
+        <div class="card-title">SAFETY &amp; OPTIMIZATION GAIN</div>
         <div class="kv"><span>3D Route Length</span><strong id="m-dist">--</strong></div>
-        <div class="kv"><span>Avg Cruise Alt</span><strong id="m-alt">--</strong></div>
+        <div class="kv"><span>Avg Cruise Altitude</span><strong id="m-alt">--</strong></div>
         <div class="kv"><span>Min Obstacle Clearance</span><strong id="m-clear">--</strong></div>
         <div class="kv"><span>High-Risk Overflight</span><strong id="m-highrisk">--</strong></div>
-        <div class="kv"><span>Risk Reduction vs. Naive</span><strong id="m-risk-gain" class="good-val">--</strong></div>
-        <div class="kv"><span>Wake Zones Avoided</span><strong id="m-wakes">--</strong></div>
+        <div class="kv"><span>Risk Drop vs. Naive</span><strong id="m-risk-gain" class="good-val">--</strong></div>
+        <div class="kv"><span>Tower Wakes Avoided</span><strong id="m-wakes">--</strong></div>
         <div class="kv"><span>Wind Component</span><strong id="m-wind-eff">--</strong></div>
         <div class="kv"><span>SORA Ground Class</span><strong id="m-sora">--</strong></div>
       </div>
 
       <div class="card">
-        <div class="card-title">VERTICAL WIND PROFILE</div>
+        <div class="card-title">LIVE VERTICAL WIND</div>
         <div class="kv"><span>120 m AGL</span><strong id="w-120">--</strong></div>
         <div class="kv"><span>80 m AGL</span><strong id="w-80">--</strong></div>
         <div class="kv"><span>10 m AGL</span><strong id="w-10">--</strong></div>
-        <div class="kv"><span>Peak Gusts / Limit</span><strong id="w-gust">--</strong></div>
+        <div class="kv"><span>Gusts / Aircraft Limit</span><strong id="w-gust">--</strong></div>
       </div>
 
       <div class="card">
-        <div class="card-title">EXPORT &amp; DATA</div>
         <button id="btn-export" class="btn-outline">Download 3D Route (GeoJSON)</button>
-        <p class="small-note">Derived from AHN DTM/DSM, 3DBAG LoD2.2, OpenStreetMap, and Open-Meteo.</p>
       </div>
     </aside>
   </main>
