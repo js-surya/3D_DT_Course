@@ -69,7 +69,7 @@ To keep the twin interoperable rather than isolated in a local script, it provid
 
 ### Architecture Justification Against Alternatives
 - **`pygeoapi` + `FastAPI` vs. `GeoServer`:** GeoServer (WMS/WFS) works well for static vector/raster publishing, but computing dynamic 3D A* trajectories and wind-rotated wake polygons requires custom Java extensions or WPS, and WFS relies on verbose XML/GML. Using `pygeoapi` (JSON-native OGC API - Features) alongside `FastAPI` keeps the entire service stack in Python with native OpenAPI documentation.
-- **`CesiumJS` vs. `Unity`:** Unity offers rich game physics, but introduces a separate C# codebase, heavy binary assets unsuitable for clean GitHub history, and extra `EPSG:28992` coordinate alignment work. CesiumJS natively streams 3D Tiles, animates CZML drone flights, and consumes GeoJSON/OGC APIs directly in any browser.
+- **`CesiumJS` vs. `Unity`:** Unity offers rich game physics, but introduces a separate C# codebase, heavy binary assets unsuitable for clean GitHub history, and extra `EPSG:28992` coordinate alignment work. CesiumJS natively streams 3D Tiles, animates CZML drone flights, and consumes GeoJSON/OGC APIs directly in any browser. It also deploys directly as a static frontend on **Vercel** (HTTPS), while the `FastAPI` and `pygeoapi` Python services run in a CORS-enabled container host (e.g., Render or Fly.io, with local Docker fallback during development).
 
 ---
 
@@ -138,7 +138,7 @@ Table 3 outlines the weekly schedule from midterm submission through the 22 Janu
 | W3 | 17-23 Dec | Build Python ETL to clip 3DBAG, AHN WCS, BAG/BGT, OSM into PostGIS | PostGIS AOI DB |
 | W4 | 24-30 Dec | Derive AHN CHM, 25 m SORA risk grid, and 3D voxel graph (40-120 m) | 3D risk & voxel grid |
 | W5 | 31 Dec-6 Jan | Implement Open-Meteo client, wake model, OSM baseline, 3D A* in FastAPI | Working `/corridor-3d` |
-| W6 | 7-13 Jan | Configure `pygeoapi` collections; build CesiumJS viewer, HUD, and CZML playback | End-to-end prototype |
+| W6 | 7-13 Jan | Configure `pygeoapi` and `FastAPI` container deployment; deploy CesiumJS viewer and HUD to Vercel | Live prototype on Vercel |
 | W7 | 14-21 Jan | Test edge cases, record demo video, prepare slides, rehearse talk | Presentation (22 Jan) |
 | W8 | 22-29 Jan | Complete `final/ANSWERS.md`, screenshots, AI reflection, and release tag | Final repo (29 Jan) |
 
