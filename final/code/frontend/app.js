@@ -8,8 +8,10 @@ const THREE_DBAG_TILESET =
 
 const HUBS = {
   ut: { name: "UT / Kennispark", lon: 6.8520, lat: 52.2390, alt: 18 },
-  mst: { name: "MST Hospital", lon: 6.8908, lat: 52.2162, alt: 25 },
+  mst: { name: "MST Lab Pad", lon: 6.8920, lat: 52.2172, alt: 25 },
 };
+
+const HELIPAD = { lon: 6.8892, lat: 52.2152, radiusM: 210, maxAltM: 150 };
 
 const DRONES = {
   avy_aera: { name: "Avy Aera VTOL", maxWind: 12.5, speed: 20.0 },
@@ -117,12 +119,12 @@ function addStaticHubs() {
   });
 
   layerGroups.helipadEntity = viewer.entities.add({
-    name: "MST Trauma Helipad Exclusion (250 m)",
-    position: Cesium.Cartesian3.fromDegrees(HUBS.mst.lon, HUBS.mst.lat, 75),
+    name: "MST Trauma Helipad Exclusion (210 m)",
+    position: Cesium.Cartesian3.fromDegrees(HELIPAD.lon, HELIPAD.lat, 75),
     cylinder: {
-      length: 150.0,
-      topRadius: 250.0,
-      bottomRadius: 250.0,
+      length: HELIPAD.maxAltM,
+      topRadius: HELIPAD.radiusM,
+      bottomRadius: HELIPAD.radiusM,
       material: Cesium.Color.RED.withAlpha(0.18),
       outline: true,
       outlineColor: Cesium.Color.RED,
@@ -150,30 +152,35 @@ function buildRiskOverlay() {
   const dLon = (g.wgs84_bounds.max_lon - g.wgs84_bounds.min_lon) / g.cols;
   const dLat = (g.wgs84_bounds.max_lat - g.wgs84_bounds.min_lat) / g.rows;
 
-  // Render sampled 100 m visual patches (2x2 merge) for fast smooth WebGL performance
-  for (let r = 0; r < g.rows - 1; r += 2) {
-    for (let c = 0; c < g.cols - 1; c += 2) {
-      const idx = r * g.cols + c;
-      const riskVal = g.risk[idx];
-      let color;
-      if (riskVal < 2.2) color = Cesium.Color.fromCssColorString("#22c55e").withAlpha(0.22);
-      else if (riskVal < 5.5) color = Cesium.Color.fromCssColorString("#facc15").withAlpha(0.25);
-      else color = Cesium.Color.fromCssColorString("#ef4444").withAlpha(0.32);
+  // Render sampled 200 m visual patches (4x4 merge) inside suspendEvents for fast startup
+  viewer.entities.suspendEvents();
+  try {
+    for (let r = 0; r < g.rows - 3; r += 4) {
+      for (let c = 0; c < g.cols - 3; c += 4) {
+        const idx = r * g.cols + c;
+        const riskVal = g.risk[idx];
+        let color;
+        if (riskVal < 2.2) color = Cesium.Color.fromCssColorString("#22c55e").withAlpha(0.22);
+        else if (riskVal < 5.5) color = Cesium.Color.fromCssColorString("#facc15").withAlpha(0.25);
+        else color = Cesium.Color.fromCssColorString("#ef4444").withAlpha(0.32);
 
-      const west = g.wgs84_bounds.min_lon + c * dLon;
-      const east = west + 2 * dLon;
-      const north = g.wgs84_bounds.max_lat - r * dLat;
-      const south = north - 2 * dLat;
+        const west = g.wgs84_bounds.min_lon + c * dLon;
+        const east = west + 4 * dLon;
+        const north = g.wgs84_bounds.max_lat - r * dLat;
+        const south = north - 4 * dLat;
 
-      const ent = viewer.entities.add({
-        rectangle: {
-          coordinates: Cesium.Rectangle.fromDegrees(west, south, east, north),
-          material: color,
-          height: g.ground_m[idx] + 0.5,
-        },
-      });
-      layerGroups.riskEntities.push(ent);
+        const ent = viewer.entities.add({
+          rectangle: {
+            coordinates: Cesium.Rectangle.fromDegrees(west, south, east, north),
+            material: color,
+            height: g.ground_m[idx] + 0.5,
+          },
+        });
+        layerGroups.riskEntities.push(ent);
+      }
     }
+  } finally {
+    viewer.entities.resumeEvents();
   }
 }
 
@@ -315,6 +322,7 @@ function solve3DCorridor(wakeBoxes) {
   const totalNodes = rows * cols * layers;
   const gScore = new Float32Array(totalNodes).fill(1e12);
   const parent = new Int32Array(totalNodes).fill(-1);
+  const closed = new Uint8Array(totalNodes);
   const wakeHitCount = new Uint8Array(totalNodes);
 
   const idxOf = (r, c, l) => (l * rows + r) * cols + c;
@@ -335,9 +343,8 @@ function solve3DCorridor(wakeBoxes) {
 
     const [lon, lat] = cellCenter(r, c);
     if (helipadOn && !isEndpoint) {
-      // MST helipad outer buffer applies above 40m unless approaching MST directly
-      const dMst = haversineM(lon, lat, HUBS.mst.lon, HUBS.mst.lat);
-      if (dMst < 250 && dMst > 110) return true;
+      const dHeli = haversineM(lon, lat, HELIPAD.lon, HELIPAD.lat);
+      if (dHeli < HELIPAD.radiusM && alt <= HELIPAD.maxAltM) return true;
     }
     if (eventNfzOn) {
       const dEv = haversineM(lon, lat, EVENT_NFZ.lon, EVENT_NFZ.lat);
@@ -369,10 +376,11 @@ function solve3DCorridor(wakeBoxes) {
   ];
 
   while (heap.size > 0) {
-    const [f, cur] = heap.pop();
+    const [, cur] = heap.pop();
     if (cur === goalIdx) break;
+    if (closed[cur]) continue;
+    closed[cur] = 1;
     const curG = gScore[cur];
-    if (f > curG + Math.hypot((er - Math.floor((cur % (rows * cols)) / cols)) * 50, (ec - (cur % cols)) * 50) * 1.05 + 5000) continue;
 
     const l = Math.floor(cur / (rows * cols));
     const rem = cur % (rows * cols);
@@ -654,9 +662,37 @@ function toggleFlightAnimation() {
   state.animHandle = requestAnimationFrame(step);
 }
 
-async function loadWeather() {
+async function fetchWithTimeout(url, timeoutMs = 3500) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
-    const res = await fetch(OPEN_METEO_URL);
+    return await fetch(url, { signal: ctrl.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function loadCachedWeather() {
+  try {
+    const fb = await fetch("data/sample_weather.json").then((r) => r.json());
+    const h = fb.hourly;
+    const idx = Math.min(new Date().getUTCHours(), h.time.length - 1);
+    state.weather = {
+      w10: h.wind_speed_10m[idx],
+      w80: h.wind_speed_80m[idx],
+      w120: h.wind_speed_120m[idx],
+      dir80: h.wind_direction_80m[idx],
+      gusts: h.wind_gusts_10m[idx],
+      precip: h.precipitation[idx],
+      source: "cached",
+    };
+  } catch (_) {}
+}
+
+async function loadLiveWeather() {
+  try {
+    const res = await fetchWithTimeout(OPEN_METEO_URL, 3500);
+    if (!res.ok) return;
     const data = await res.json();
     const h = data.hourly;
     const idx = Math.min(new Date().getUTCHours(), h.time.length - 1);
@@ -669,49 +705,55 @@ async function loadWeather() {
       precip: h.precipitation[idx],
       source: "live",
     };
+    updateUIAndRender();
   } catch (err) {
-    try {
-      const fb = await fetch("data/sample_weather.json").then((r) => r.json());
-      const h = fb.hourly;
-      const idx = 12;
-      state.weather = {
-        w10: h.wind_speed_10m[idx],
-        w80: h.wind_speed_80m[idx],
-        w120: h.wind_speed_120m[idx],
-        dir80: h.wind_direction_80m[idx],
-        gusts: h.wind_gusts_10m[idx],
-        precip: h.precipitation[idx],
-        source: "cached",
-      };
-    } catch (_) {}
+    console.warn("Live Open-Meteo fetch timed out or failed; keeping cached weather.", err);
   }
 }
 
 async function init() {
-  addStaticHubs();
-  const [grid, tall, sens, road] = await Promise.all([
-    fetch("data/corridor_grid.json").then((r) => r.json()),
-    fetch("data/tall_buildings.json").then((r) => r.json()),
-    fetch("data/sensitive_zones.json").then((r) => r.json()),
-    fetch("data/road_baseline.json").then((r) => r.json()),
-  ]);
-  state.grid = grid;
-  state.tallBuildings = tall;
-  state.sensitiveZones = sens;
-  state.roadBaseline = road;
-
-  buildRiskOverlay();
-  buildSensitiveMarkers();
-  buildRoadBaseline();
-  await loadWeather();
-  updateUIAndRender();
-
   try {
-    layerGroups.tileset = await Cesium.Cesium3DTileset.fromUrl(THREE_DBAG_TILESET);
-    viewer.scene.primitives.add(layerGroups.tileset);
-    layerGroups.tileset.show = document.getElementById("toggle-3dbag").checked;
+    addStaticHubs();
+    const [grid, tall, sens, road] = await Promise.all([
+      fetch("data/corridor_grid.json").then((r) => r.json()),
+      fetch("data/tall_buildings.json").then((r) => r.json()),
+      fetch("data/sensitive_zones.json").then((r) => r.json()),
+      fetch("data/road_baseline.json").then((r) => r.json()),
+    ]);
+    state.grid = grid;
+    state.tallBuildings = tall;
+    state.sensitiveZones = sens;
+    state.roadBaseline = road;
+
+    await loadCachedWeather();
+    buildRoadBaseline();
+    buildSensitiveMarkers();
+    updateUIAndRender();
+
+    // Defer dense grid rectangles and remote fetches so initial render is instant
+    setTimeout(() => {
+      buildRiskOverlay();
+      loadLiveWeather();
+    }, 50);
+
+    try {
+      layerGroups.tileset = await Cesium.Cesium3DTileset.fromUrl(THREE_DBAG_TILESET);
+      viewer.scene.primitives.add(layerGroups.tileset);
+      layerGroups.tileset.show = document.getElementById("toggle-3dbag").checked;
+    } catch (err) {
+      console.warn("3DBAG 3D Tiles unavailable:", err);
+    }
   } catch (err) {
-    console.warn("3DBAG 3D Tiles unavailable:", err);
+    console.error("Twin initialization failed:", err);
+    const badge = document.getElementById("status-badge");
+    const banner = document.getElementById("weather-banner");
+    if (badge) {
+      badge.textContent = "INIT ERROR";
+      badge.className = "badge hold";
+    }
+    if (banner) {
+      banner.textContent = `Initialization error: ${err.message || err}`;
+    }
   }
 }
 
