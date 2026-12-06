@@ -49,6 +49,7 @@ const PLACES = {
 
 const HELIPAD = { lon: 6.8914, lat: 52.2153, radiusM: 210, maxAltM: 150 };
 const EVENT_NFZ = { lon: 6.8850, lat: 52.2225, radiusM: 220, maxAltM: 140 };
+const EHTW_ATZ = { name: "Twente Airport (EHTW) ATZ / RMZ", lon: 6.88917, lat: 52.27583, radiusM: 3250, maxAltM: 670 };
 const ALT_LAYERS = [40, 60, 80, 100, 120];
 const GEOID_OFFSET_M = 43.4;
 
@@ -122,6 +123,7 @@ const state = {
   grid: null,
   tallBuildings: [],
   sensitiveZones: [],
+  treeCanopies: [],
   roadGraph: null,
   roadAdj: null,
   origin: { ...PLACES.ut_campus },
@@ -148,7 +150,9 @@ const layerGroups = {
   riskImageryLayer: null,
   hubEntities: [],
   wakeEntities: [],
+  treeEntities: [],
   schoolEntities: [],
+  highlightEntities: [],
   customNfzEntities: [],
   routeEntity: null,
   wallEntity: null,
@@ -157,6 +161,7 @@ const layerGroups = {
   helipadEntity: null,
   heliEntity: null,
   eventNfzEntity: null,
+  ehtwEntity: null,
   droneEntity: null,
   droneShadowEntity: null,
   tetherEntity: null,
@@ -386,6 +391,25 @@ function renderEndpointsAndHazards() {
       outlineColor: Cesium.Color.CRIMSON,
     },
   });
+
+  if (layerGroups.ehtwEntity) viewer.entities.remove(layerGroups.ehtwEntity);
+  const ehtwEdgeLat = 52.2466;
+  const ehtwG = sampleGroundNap(EHTW_ATZ.lon, ehtwEdgeLat) + GEOID_OFFSET_M;
+  layerGroups.ehtwEntity = viewer.entities.add({
+    name: `${EHTW_ATZ.name} (GND-670m)`,
+    position: Cesium.Cartesian3.fromDegrees(EHTW_ATZ.lon, EHTW_ATZ.lat, ehtwG + 140),
+    show: document.getElementById("toggle-ehtw").checked,
+    cylinder: {
+      length: 280,
+      topRadius: EHTW_ATZ.radiusM,
+      bottomRadius: EHTW_ATZ.radiusM,
+      material: Cesium.Color.fromCssColorString("#f59e0b").withAlpha(0.08),
+      outline: true,
+      outlineColor: Cesium.Color.fromCssColorString("#fbbf24").withAlpha(0.8),
+      numberOfVerticalLines: 24,
+      slices: 96,
+    },
+  });
 }
 
 function buildSmoothRiskHeatmap() {
@@ -478,6 +502,266 @@ function buildSensitiveMarkers() {
     });
   } finally {
     viewer.entities.resumeEvents();
+  }
+}
+
+function buildTreeCanopyLayer() {
+  if (!state.treeCanopies.length) return;
+  viewer.entities.suspendEvents();
+  try {
+    const canopyMat = Cesium.Color.fromCssColorString("#16a34a").withAlpha(0.68);
+    const showTrees = document.getElementById("toggle-trees").checked;
+    state.treeCanopies.forEach((t) => {
+      const crownR = Math.max(6.0, t.radius_m || 8.0);
+      const crownH = Math.max(4.0, (t.height_m || 10.0) * 0.48);
+      const centerAlt = (t.ground_m || 35.0) + GEOID_OFFSET_M + (t.height_m || 10.0) * 0.52;
+      const ent = viewer.entities.add({
+        name: `AHN Tree Canopy (${t.height_m} m)`,
+        show: showTrees,
+        position: Cesium.Cartesian3.fromDegrees(t.lon, t.lat, centerAlt),
+        ellipsoid: {
+          radii: new Cesium.Cartesian3(crownR, crownR, crownH),
+          slicePartitions: 8,
+          stackPartitions: 6,
+          material: canopyMat,
+        },
+      });
+      layerGroups.treeEntities.push(ent);
+    });
+  } finally {
+    viewer.entities.resumeEvents();
+  }
+}
+
+function clearHighlights() {
+  layerGroups.highlightEntities.forEach((e) => viewer.entities.remove(e));
+  layerGroups.highlightEntities = [];
+}
+
+function highlightPoint(lon, lat, labelText, colorHex = "#38bdf8", radiusM = 65) {
+  const gEllip = sampleGroundNap(lon, lat) + GEOID_OFFSET_M;
+  const col = Cesium.Color.fromCssColorString(colorHex);
+  const ent = viewer.entities.add({
+    position: Cesium.Cartesian3.fromDegrees(lon, lat, gEllip + 18),
+    ellipse: {
+      semiMajorAxis: radiusM,
+      semiMinorAxis: radiusM,
+      height: gEllip + 1.5,
+      material: col.withAlpha(0.24),
+      outline: true,
+      outlineColor: col,
+    },
+    label: {
+      text: labelText,
+      font: "600 10.5px sans-serif",
+      pixelOffset: new Cesium.Cartesian2(0, -16),
+      fillColor: Cesium.Color.WHITE,
+      showBackground: true,
+      backgroundColor: Cesium.Color.fromCssColorString("#0f172a").withAlpha(0.9),
+      disableDepthTestDistance: Number.POSITIVE_INFINITY,
+    },
+  });
+  layerGroups.highlightEntities.push(ent);
+}
+
+function runSpatialAssistant(rawQuery) {
+  const q = (rawQuery || "").trim();
+  const ansBox = document.getElementById("ai-answer-box");
+  if (!q) return;
+  const ql = q.toLowerCase();
+  clearHighlights();
+
+  const droneId = document.getElementById("drone-select").value;
+  const drone = DRONES[droneId];
+
+  // 1. Check for simulate wind / gust command
+  const simMatch = ql.match(/(\d+(?:\.\d+)?)\s*m\/?s/);
+  if (ql.includes("simulate") || ql.includes("storm") || ql.includes("gust")) {
+    if (ql.includes("clear") || ql.includes("normal") || ql.includes("reset")) {
+      applyPreset("clear");
+      ansBox.textContent = "Cleared gust simulation and switched back to live Open-Meteo telemetry.";
+      return;
+    }
+    const targetMs = simMatch ? Math.max(4, Math.min(18, parseFloat(simMatch[1]))) : 14.0;
+    document.getElementById("toggle-gust-sim").checked = true;
+    document.getElementById("gust-slider").value = String(targetMs);
+    document.getElementById("gust-slider-val").textContent = `${targetMs.toFixed(1)} m/s`;
+    document.getElementById("gust-slider-wrap").classList.remove("hidden");
+    updateUIAndRender();
+    const status = targetMs > drone.maxWind ? `WEATHER HOLD (exceeds ${drone.maxWind} m/s limit)` : `CLEARED (${drone.name} max ${drone.maxWind} m/s)`;
+    ansBox.textContent = `Simulated gusts at ${targetMs.toFixed(1)} m/s -> ${status}. Ambulance baseline remains ${document.getElementById("metric-road-time").textContent}.`;
+    return;
+  }
+
+  // 2. Check for route request between known Enschede hubs
+  const placeAliases = [
+    ["ut", "ut_campus"], ["university", "ut_campus"], ["universiteit", "ut_campus"],
+    ["kennispark", "kennispark"], ["station", "kennispark"],
+    ["mst", "mst_hospital"], ["hospital", "mst_hospital"],
+    ["saxion", "saxion"],
+    ["aki", "aki_artez"], ["artez", "aki_artez"], ["roombeek", "aki_artez"],
+    ["heek", "heekpark"], ["heekpark", "heekpark"],
+  ];
+  const matchedKeys = [];
+  placeAliases.forEach(([alias, key]) => {
+    const pos = ql.indexOf(alias);
+    if (pos !== -1 && !matchedKeys.some((m) => m.key === key)) {
+      matchedKeys.push({ key, pos });
+    }
+  });
+  matchedKeys.sort((a, b) => a.pos - b.pos);
+  if (matchedKeys.length >= 2 && (ql.includes("to") || ql.includes("fly") || ql.includes("route"))) {
+    const oKey = matchedKeys[0].key;
+    const dKey = matchedKeys[1].key;
+    if (oKey !== dKey) {
+      state.origin = { ...PLACES[oKey] };
+      state.dest = { ...PLACES[dKey] };
+      document.getElementById("origin-select").value = oKey;
+      document.getElementById("dest-select").value = dKey;
+      updateUIAndRender();
+      const rt = document.getElementById("metric-flight-time").textContent;
+      const saved = document.getElementById("metric-time-saved").textContent;
+      ansBox.textContent = `Routed ${state.origin.name} -> ${state.dest.name}. Drone ETA: ${rt} (${saved}).`;
+      return;
+    }
+  }
+
+  // 3. Check for schools / hospitals near corridor
+  if (ql.includes("school") || ql.includes("hospital") || ql.includes("sensitive")) {
+    const pts = state.currentRoute ? state.currentRoute.points : [];
+    if (!pts.length || !state.sensitiveZones.length) {
+      ansBox.textContent = "Corridor or OSM sensitive zones not yet ready.";
+      return;
+    }
+    const scored = state.sensitiveZones.map((z) => {
+      let minD = 1e9;
+      for (let i = 0; i < pts.length; i++) {
+        const d = haversineM(z.lon, z.lat, pts[i].lon, pts[i].lat);
+        if (d < minD) minD = d;
+      }
+      return { ...z, minD };
+    }).sort((a, b) => a.minD - b.minD);
+
+    const top = scored.slice(0, 4);
+    document.getElementById("toggle-schools").checked = true;
+    layerGroups.schoolEntities.forEach((e) => { e.show = true; });
+    top.forEach((z) => highlightPoint(z.lon, z.lat, `${z.name} (${Math.round(z.minD)} m)`, "#fb923c", 70));
+    ansBox.textContent =
+      `Nearest OSM sensitive sites to the 3D corridor: ` +
+      top.map((z) => `${z.name} (${Math.round(z.minD)} m)`).join("; ") +
+      `. All SORA school zones receive elevated ground-risk weighting (9-10/10).`;
+    return;
+  }
+
+  // 4. Check for forecast / wind / +Nh queries
+  const plusH = ql.match(/\+(\d+)\s*h/);
+  const clockH = ql.match(/\b(\d{1,2}):00\b/);
+  if (ql.includes("safe") || ql.includes("forecast") || ql.includes("wind") || ql.includes("hour") || plusH || clockH) {
+    if (!state.hourlyWeather || !state.hourlyWeather.wind_gusts_10m) {
+      ansBox.textContent = "Hourly forecast telemetry is not loaded yet.";
+      return;
+    }
+    const gustsArr = state.hourlyWeather.wind_gusts_10m;
+    const timesArr = state.hourlyWeather.time;
+    if (plusH || clockH) {
+      const targetIdx = plusH
+        ? (state.forecastHourIdx + parseInt(plusH[1], 10)) % gustsArr.length
+        : Math.max(0, Math.min(gustsArr.length - 1, parseInt(clockH[1], 10)));
+      applyForecastHour(targetIdx, true);
+      const gVal = gustsArr[targetIdx];
+      const ok = gVal <= drone.maxWind;
+      ansBox.textContent = `Jumped to ${timesArr[targetIdx].slice(11, 16)} UTC: gusts ${gVal.toFixed(1)} m/s -> ${ok ? "CLEARED" : "WEATHER HOLD"} for ${drone.name} (limit ${drone.maxWind} m/s).`;
+      return;
+    }
+    let minG = 999, minIdx = 0, maxG = -1, maxIdx = 0, clearedCount = 0;
+    gustsArr.forEach((gv, idx) => {
+      if (gv <= drone.maxWind) clearedCount++;
+      if (gv < minG) { minG = gv; minIdx = idx; }
+      if (gv > maxG) { maxG = gv; maxIdx = idx; }
+    });
+    ansBox.textContent =
+      `Next 24h for ${drone.name}: ${clearedCount}/24h flyable (<= ${drone.maxWind} m/s). ` +
+      `Calmest at ${timesArr[minIdx].slice(11, 16)} UTC (${minG.toFixed(1)} m/s); peak gusts at ${timesArr[maxIdx].slice(11, 16)} UTC (${maxG.toFixed(1)} m/s).`;
+    return;
+  }
+
+  // 5. Check for tall buildings / towers
+  if (ql.includes("tower") || ql.includes("tall") || ql.includes("building") || ql.includes("wake")) {
+    const hMatch = ql.match(/(\d+)\s*m/);
+    const minH = hMatch ? parseFloat(hMatch[1]) : 26.0;
+    const matches = state.tallBuildings.filter((b) => b.height_m >= minH);
+    const top = matches.slice(0, 5);
+    top.forEach((b) => {
+      const fn = b.func && b.func !== "overig" ? ` [${b.func.split(",")[0]}]` : "";
+      highlightPoint(b.lon, b.lat, `${b.height_m} m${fn}`, "#fb923c", 45);
+    });
+    ansBox.textContent =
+      `Found ${matches.length} 3DBAG buildings >= ${minH} m AGL in the corridor AOI. ` +
+      (top.length ? `Tallest highlighted: ${top.map((b) => `${b.height_m} m`).join(", ")}.` : "Try lowering threshold (e.g. 22 m).");
+    return;
+  }
+
+  // 6. Check for EHTW / airspace / helipad / SORA / trees
+  if (ql.includes("ehtw") || ql.includes("airport") || ql.includes("helipad") || ql.includes("airspace") || ql.includes("sora") || ql.includes("tree")) {
+    const ehtwOn = document.getElementById("toggle-ehtw").checked;
+    const heliOn = document.getElementById("toggle-helipad").checked;
+    const hr = document.getElementById("m-highrisk").textContent;
+    const sora = document.getElementById("m-sora").textContent;
+    ansBox.textContent =
+      `Airspace & Twin Summary: EHTW ATZ (${ehtwOn ? "ON" : "OFF"}, north boundary), MST Helipad (${heliOn ? "ON" : "OFF"}, 210 m), ` +
+      `${state.treeCanopies.length} AHN 3D tree canopy clusters loaded. Active route SORA class: ${sora} (${hr} high-risk overflight).`;
+    return;
+  }
+
+  ansBox.textContent =
+    "Supported queries: \"Schools near route\", \"Safe at +6h?\", \"Simulate 14 m/s\", \"Towers >= 30 m\", \"EHTW airspace\", or \"Fly Saxion to MST\".";
+}
+
+function syncServiceLinks() {
+  const fBase = (document.getElementById("api-fastapi-url").value || "http://localhost:8000").replace(/\/+$/, "");
+  const pBase = (document.getElementById("api-pygeoapi-url").value || "http://localhost:5000").replace(/\/+$/, "");
+  document.getElementById("lnk-fastapi-docs").href = `${fBase}/docs`;
+  document.getElementById("lnk-fastapi-weather").href = `${fBase}/api/weather/live`;
+  document.getElementById("lnk-pygeoapi-col").href = `${pBase}/collections?f=json`;
+}
+
+async function checkBackendServices() {
+  syncServiceLinks();
+  const fBase = (document.getElementById("api-fastapi-url").value || "http://localhost:8000").replace(/\/+$/, "");
+  const pBase = (document.getElementById("api-pygeoapi-url").value || "http://localhost:5000").replace(/\/+$/, "");
+  const pill = document.getElementById("service-status-pill");
+  const ansBox = document.getElementById("ai-answer-box");
+  pill.textContent = "Checking...";
+  pill.className = "svc-pill idle";
+
+  let fOk = false;
+  let pOk = false;
+  let pCols = 0;
+  try {
+    const r = await fetchWithTimeout(`${fBase}/health`, 1800);
+    fOk = r.ok;
+  } catch (_) {}
+  try {
+    const r = await fetchWithTimeout(`${pBase}/collections?f=json`, 1800);
+    if (r.ok) {
+      const d = await r.json();
+      pOk = true;
+      pCols = (d.collections || []).length;
+    }
+  } catch (_) {}
+
+  if (fOk && pOk) {
+    pill.textContent = "Both Online";
+    pill.className = "svc-pill ok";
+    ansBox.textContent = `FastAPI online at ${fBase} and pygeoapi online at ${pBase} (${pCols} OGC collections).`;
+  } else if (fOk || pOk) {
+    pill.textContent = fOk ? "FastAPI Only" : "pygeoapi Only";
+    pill.className = "svc-pill warn";
+    ansBox.textContent = `Partial backend connectivity: FastAPI=${fOk ? "OK" : "offline"}, pygeoapi=${pOk ? "OK" : "offline"}. Client-side twin engine stays active.`;
+  } else {
+    pill.textContent = "Static Mode";
+    pill.className = "svc-pill idle";
+    ansBox.textContent = "Local Docker backends (FastAPI :8000, pygeoapi :5000) not reachable; running in full browser edge-compute mode with live Open-Meteo & 3DBAG.";
   }
 }
 
@@ -645,9 +929,14 @@ function computeWakeZones(wind) {
 function isPointClear(lon, lat, agl, origin, dest, wakeBoxes, helipadOn, eventNfzOn) {
   const nearOrigin = haversineM(lon, lat, origin.lon, origin.lat) < 115;
   const nearDest = haversineM(lon, lat, dest.lon, dest.lat) < 115;
+  const ehtwEl = document.getElementById("toggle-ehtw");
+  const ehtwOn = ehtwEl ? ehtwEl.checked : false;
   if (!nearOrigin && !nearDest) {
     if (agl < sampleObstacleAgl(lon, lat) + 15.0) return false;
     if (helipadOn && haversineM(lon, lat, HELIPAD.lon, HELIPAD.lat) < HELIPAD.radiusM && agl <= HELIPAD.maxAltM) {
+      return false;
+    }
+    if (ehtwOn && haversineM(lon, lat, EHTW_ATZ.lon, EHTW_ATZ.lat) < EHTW_ATZ.radiusM && agl <= EHTW_ATZ.maxAltM) {
       return false;
     }
   }
@@ -745,6 +1034,8 @@ function solve3DCorridor(wakeBoxes, riskWeightOverride = null, windOverride = nu
     : parseInt(document.getElementById("risk-weight").value, 10) / 100.0;
   const helipadOn = document.getElementById("toggle-helipad").checked;
   const eventNfzOn = document.getElementById("toggle-event-nfz").checked;
+  const ehtwEl = document.getElementById("toggle-ehtw");
+  const ehtwOn = ehtwEl ? ehtwEl.checked : false;
   const wind = windOverride || getActiveWind();
 
   const totalNodes = rows * cols * layers;
@@ -772,6 +1063,9 @@ function solve3DCorridor(wakeBoxes, riskWeightOverride = null, windOverride = nu
     }
     if (eventNfzOn && !isEndpoint) {
       if (haversineM(lon, lat, EVENT_NFZ.lon, EVENT_NFZ.lat) < EVENT_NFZ.radiusM && alt <= EVENT_NFZ.maxAltM) return true;
+    }
+    if (ehtwOn && !isEndpoint) {
+      if (haversineM(lon, lat, EHTW_ATZ.lon, EHTW_ATZ.lat) < EHTW_ATZ.radiusM && alt <= EHTW_ATZ.maxAltM) return true;
     }
     for (let i = 0; i < state.customNfzs.length; i++) {
       const z = state.customNfzs[i];
@@ -1590,16 +1884,18 @@ async function loadStyled3DBAG() {
 async function init() {
   try {
     populatePlaceDropdowns();
-    const [grid, tall, sens, graph] = await Promise.all([
+    const [grid, tall, sens, graph, trees] = await Promise.all([
       fetch("data/corridor_grid.json").then((r) => r.json()),
       fetch("data/tall_buildings.json").then((r) => r.json()),
       fetch("data/sensitive_zones.json").then((r) => r.json()),
       fetch("data/road_graph.json").then((r) => r.json()),
+      fetch("data/tree_canopy.json").then((r) => r.json()).catch(() => []),
     ]);
     state.grid = grid;
     state.tallBuildings = tall;
     state.sensitiveZones = sens;
     state.roadGraph = graph;
+    state.treeCanopies = trees;
 
     // Build adjacency list from compact road_graph.json
     const adj = Array.from({ length: graph.nodes.length }, () => []);
@@ -1614,6 +1910,7 @@ async function init() {
 
     await loadCachedWeather();
     buildSensitiveMarkers();
+    buildTreeCanopyLayer();
     buildSmoothRiskHeatmap();
     initWindParticles();
     updateUIAndRender();
@@ -1637,6 +1934,7 @@ document.querySelectorAll(".tab-btn").forEach((btn) => {
     btn.classList.add("active");
     document.getElementById("tab-route").classList.toggle("hidden", btn.dataset.tab !== "route");
     document.getElementById("tab-hazards").classList.toggle("hidden", btn.dataset.tab !== "hazards");
+    document.getElementById("tab-ai").classList.toggle("hidden", btn.dataset.tab !== "ai");
   });
 });
 
@@ -1751,6 +2049,9 @@ document.getElementById("dir-slider").addEventListener("change", updateUIAndRend
 document.getElementById("toggle-3dbag").addEventListener("change", (e) => {
   if (layerGroups.tileset) layerGroups.tileset.show = e.target.checked;
 });
+document.getElementById("toggle-trees").addEventListener("change", (e) => {
+  layerGroups.treeEntities.forEach((ent) => { ent.show = e.target.checked; });
+});
 document.getElementById("toggle-shadows").addEventListener("change", (e) => {
   viewer.shadows = e.target.checked;
   viewer.scene.globe.enableLighting = e.target.checked;
@@ -1760,6 +2061,10 @@ document.getElementById("toggle-risk-grid").addEventListener("change", (e) => {
 });
 document.getElementById("toggle-wakes").addEventListener("change", (e) => {
   layerGroups.wakeEntities.forEach((ent) => { ent.show = e.target.checked; });
+});
+document.getElementById("toggle-ehtw").addEventListener("change", (e) => {
+  if (layerGroups.ehtwEntity) layerGroups.ehtwEntity.show = e.target.checked;
+  updateUIAndRender();
 });
 document.getElementById("toggle-compare").addEventListener("change", (e) => {
   if (layerGroups.compareEntity) layerGroups.compareEntity.show = e.target.checked;
@@ -1827,5 +2132,32 @@ document.getElementById("btn-export").addEventListener("click", () => {
   a.download = "enschede_3d_drone_corridor.geojson";
   a.click();
 });
+
+document.getElementById("btn-legend-toggle").addEventListener("click", () => {
+  const pop = document.getElementById("map-legend");
+  const btn = document.getElementById("btn-legend-toggle");
+  const isHidden = pop.classList.toggle("hidden");
+  btn.classList.toggle("active", !isHidden);
+});
+
+document.getElementById("btn-ai-ask").addEventListener("click", () => {
+  runSpatialAssistant(document.getElementById("ai-query-input").value);
+});
+document.getElementById("ai-query-input").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {
+    runSpatialAssistant(e.target.value);
+  }
+});
+document.querySelectorAll(".chip-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const q = btn.dataset.q || btn.textContent;
+    document.getElementById("ai-query-input").value = q;
+    runSpatialAssistant(q);
+  });
+});
+
+document.getElementById("api-fastapi-url").addEventListener("input", syncServiceLinks);
+document.getElementById("api-pygeoapi-url").addEventListener("input", syncServiceLinks);
+document.getElementById("btn-check-services").addEventListener("click", checkBackendServices);
 
 init();

@@ -157,14 +157,15 @@ html, body {
 }
 .tab-btn {
   flex: 1;
-  padding: 5px 8px;
+  padding: 5px 6px;
   border: none;
   border-radius: 6px;
   background: transparent;
   color: #94a3b8;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
 }
 .tab-btn.active { background: #0284c7; color: #ffffff; }
 .tab-content { display: flex; flex-direction: column; gap: 10px; }
@@ -459,5 +460,114 @@ input[type="range"] {
 .cam-btn.active { background: #0284c7; border-color: #38bdf8; color: #fff; }
 .sep { color: rgba(255, 255, 255, 0.2); }
 .progress-text { color: #e2e8f0; font-variant-numeric: tabular-nums; font-size: 11px; white-space: nowrap; }
+
+/* Ask AI / API Tab */
+.chip-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.chip-btn {
+  padding: 5px 6px;
+  border-radius: 6px;
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  background: rgba(14, 165, 233, 0.1);
+  color: #bae6fd;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chip-btn:hover { background: rgba(14, 165, 233, 0.24); color: #fff; }
+.ai-input-row { display: flex; gap: 5px; }
+.ai-input-row input, .api-field input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(15, 23, 42, 0.85);
+  color: #f8fafc;
+  font-size: 11px;
+}
+.ai-answer {
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  padding: 8px 9px;
+  font-size: 11px;
+  line-height: 1.42;
+  color: #e2e8f0;
+  max-height: 112px;
+  overflow-y: auto;
+}
+.api-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  padding: 8px;
+}
+.api-field {
+  display: grid;
+  grid-template-columns: 54px 1fr;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
+  color: #94a3b8;
+}
+.api-actions { display: flex; align-items: center; gap: 6px; }
+.svc-pill {
+  padding: 3px 7px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.svc-pill.idle { background: rgba(148, 163, 184, 0.2); color: #cbd5e1; }
+.svc-pill.ok { background: rgba(22, 163, 74, 0.28); color: #4ade80; border: 1px solid rgba(74, 222, 128, 0.4); }
+.svc-pill.warn { background: rgba(245, 158, 11, 0.24); color: #fcd34d; border: 1px solid rgba(251, 191, 36, 0.4); }
+.api-links { display: flex; gap: 8px; flex-wrap: wrap; }
+.api-links a { font-size: 10px; color: #38bdf8; text-decoration: none; }
+.api-links a:hover { text-decoration: underline; }
+
+/* Compact Collapsible Legend (Bottom Left, clear of Cesium credit bar) */
+.legend-toggle {
+  position: fixed;
+  bottom: 44px;
+  left: 14px;
+  z-index: 26;
+  border-radius: 999px;
+  padding: 7px 14px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.legend-toggle.active { border-color: #38bdf8; color: #38bdf8; }
+.legend-popover {
+  position: fixed;
+  bottom: 82px;
+  left: 14px;
+  width: 218px;
+  border-radius: 12px;
+  padding: 10px 12px;
+  z-index: 26;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.legend-row { display: flex; align-items: center; gap: 8px; font-size: 10.5px; color: #e2e8f0; }
+.sw { width: 16px; height: 8px; border-radius: 2px; flex-shrink: 0; }
+.sw-line-cyan { height: 3px; background: #38bdf8; box-shadow: 0 0 6px #38bdf8; }
+.sw-line-dash { height: 0; border-top: 2px dashed #cbd5e1; }
+.sw-line-gold { height: 3px; background: #f59e0b; }
+.sw-wake { background: rgba(249, 115, 22, 0.45); border: 1px solid #fb923c; }
+.sw-tree { background: rgba(22, 163, 74, 0.78); border-radius: 50%; width: 11px; height: 11px; margin: 0 2.5px; }
+.sw-nfz { background: rgba(220, 38, 38, 0.32); border: 1px solid #ef4444; }
+.sw-ehtw { background: rgba(245, 158, 11, 0.2); border: 1px solid #f59e0b; }
+.legend-ramp { display: flex; align-items: center; gap: 6px; font-size: 10px; color: #94a3b8; margin-top: 2px; }
+.ramp-bar { flex: 1; height: 6px; border-radius: 999px; background: linear-gradient(90deg, #22c55e, #eab308, #ef4444); }
+.ramp-lbls { font-size: 9.5px; }
 
 .hidden { display: none !important; }

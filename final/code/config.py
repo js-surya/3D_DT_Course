@@ -52,6 +52,8 @@ ENDPOINTS = {
         "&wind_speed_unit=ms&forecast_days=1"
     ),
     "pdok_bag_pand": "https://api.pdok.nl/kadaster/bag/ogc/v2/collections/pand/items",
+    "pdok_bgt_water": "https://api.pdok.nl/lv/bgt/ogc/v1/collections/waterdeel/items",
+    "pdok_bgt_green": "https://api.pdok.nl/lv/bgt/ogc/v1/collections/begroeidterreindeel/items",
     "pdok_ahn_wcs": "https://service.pdok.nl/rws/ahn/wcs/v1_0",
     "3dbag_tileset_lod22": "https://3dbag.fsn1.your-objectstorage.com/v20250903/cesium3dtiles/lod22/tileset.json",
     "3dbag_wfs": "https://data.3dbag.nl/api/BAG3D/wfs",

@@ -9,20 +9,36 @@
         "name": "MST Trauma Helipad Reference Buffer",
         "type": "helipad_exclusion",
         "source": "GoDrone (LVNL) reference digitized for simulation",
-        "radius_m": 250,
+        "radius_m": 210,
         "max_alt_m": 150,
         "dynamic_toggle": true
       },
       "geometry": {
         "type": "Point",
-        "coordinates": [6.8908, 52.2162]
+        "coordinates": [6.8914, 52.2153]
       }
     },
     {
       "type": "Feature",
       "properties": {
-        "id": "ut_kennispark_vertiport",
-        "name": "UT / Kennispark Medical Dispatch Pad",
+        "id": "ehtw_twente_atz",
+        "name": "Twente Airport (EHTW) ATZ / RMZ Boundary",
+        "type": "aerodrome_traffic_zone",
+        "source": "Dutch AIP / GoDrone reference (ARP 52.27583N, 6.88917E)",
+        "radius_m": 3250,
+        "max_alt_m": 670,
+        "dynamic_toggle": false
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [6.88917, 52.27583]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "ut_campus_vertiport",
+        "name": "Universiteit Twente Medical Dispatch Pad",
         "type": "origin_hub",
         "source": "Project reference hub",
         "radius_m": 75,
@@ -31,7 +47,7 @@
       },
       "geometry": {
         "type": "Point",
-        "coordinates": [6.8520, 52.2390]
+        "coordinates": [6.855285, 52.243744]
       }
     }
   ]

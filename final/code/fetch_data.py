@@ -33,7 +33,7 @@ def fetch_open_meteo() -> None:
     print(f"  Saved {out_path}")
 
 
-def fetch_pdok_bag(max_pages: int = 25) -> None:
+def fetch_pdok_bag(max_pages: int = 45) -> None:
     out_path = RAW_DIR / "bag_pand_aoi.geojson"
     print("Fetching PDOK BAG buildings (OGC API v2)...")
     bbox = f"{AOI_WGS84['min_lon']},{AOI_WGS84['min_lat']},{AOI_WGS84['max_lon']},{AOI_WGS84['max_lat']}"
@@ -85,6 +85,27 @@ def fetch_3dbag_wfs(batch_size: int = 5000, max_batches: int = 12) -> None:
     print(f"  Saved {out_path} ({len(all_features)} features)")
 
 
+def fetch_pdok_bgt(collection_key: str, out_name: str, max_pages: int = 8) -> None:
+    print(f"Fetching PDOK BGT ({collection_key})...")
+    bbox = f"{AOI_WGS84['min_lon']},{AOI_WGS84['min_lat']},{AOI_WGS84['max_lon']},{AOI_WGS84['max_lat']}"
+    url = f"{ENDPOINTS[collection_key]}?bbox={bbox}&limit=1000&f=json"
+    all_features = []
+    page = 0
+    while url and page < max_pages:
+        page += 1
+        data = json.loads(download_bytes(url, timeout=60).decode("utf-8"))
+        feats = data.get("features", [])
+        all_features.extend(feats)
+        next_link = next((lnk["href"] for lnk in data.get("links", []) if lnk.get("rel") == "next"), None)
+        print(f"  Page {page}: +{len(feats)} features (total {len(all_features)})")
+        url = next_link
+        if not feats:
+            break
+    out_path = RAW_DIR / out_name
+    out_path.write_text(json.dumps({"type": "FeatureCollection", "features": all_features}), encoding="utf-8")
+    print(f"  Saved {out_path} ({len(all_features)} features)")
+
+
 def fetch_ahn_wcs() -> None:
     # Request 2.0m resolution subset so the AOI fits comfortably inside PDOK WCS single-request limits
     for cov in ["dtm_05m", "dsm_05m"]:
@@ -120,6 +141,7 @@ def fetch_osm_overpass() -> None:
     [out:json][timeout:60];
     (
       way["highway"~"motorway|trunk|primary|secondary|tertiary|residential|unclassified"]({s},{w},{n},{e});
+      way["railway"~"rail|light_rail"]({s},{w},{n},{e});
       nwr["amenity"~"school|hospital|kindergarten|university"]({s},{w},{n},{e});
       way["leisure"="park"]({s},{w},{n},{e});
       way["waterway"]({s},{w},{n},{e});
@@ -153,6 +175,8 @@ def main() -> None:
     tasks = [
         ("Open-Meteo", fetch_open_meteo),
         ("PDOK BAG", fetch_pdok_bag),
+        ("PDOK BGT Water", lambda: fetch_pdok_bgt("pdok_bgt_water", "bgt_water.geojson", 6)),
+        ("PDOK BGT Green", lambda: fetch_pdok_bgt("pdok_bgt_green", "bgt_green.geojson", 8)),
         ("3DBAG WFS", fetch_3dbag_wfs),
         ("AHN WCS", fetch_ahn_wcs),
         ("OSM Overpass", fetch_osm_overpass),

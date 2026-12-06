@@ -38,10 +38,12 @@
     </div>
     <div class="drawer-section">3D TWIN LAYERS</div>
     <label class="switch-row"><span>3DBAG LoD2.2 Buildings</span><input type="checkbox" id="toggle-3dbag" checked /></label>
+    <label class="switch-row"><span>AHN 3D Tree Canopy</span><input type="checkbox" id="toggle-trees" checked /></label>
     <label class="switch-row"><span>Sun &amp; 3D Building Shadows</span><input type="checkbox" id="toggle-shadows" /></label>
     <label class="switch-row"><span>SORA Ground-Risk Heatmap</span><input type="checkbox" id="toggle-risk-grid" /></label>
     <label class="switch-row"><span>3D Wind Flow Streamlines</span><input type="checkbox" id="toggle-wind-particles" checked /></label>
     <label class="switch-row"><span>3D Building Wake Zones</span><input type="checkbox" id="toggle-wakes" checked /></label>
+    <label class="switch-row"><span>Twente Airport (EHTW) ATZ</span><input type="checkbox" id="toggle-ehtw" checked /></label>
     <label class="switch-row"><span>Shortest-Only Baseline</span><input type="checkbox" id="toggle-compare" checked /></label>
     <label class="switch-row"><span>Schools &amp; Hospitals (OSM)</span><input type="checkbox" id="toggle-schools" /></label>
     <label class="switch-row"><span>Ambulance Road Route</span><input type="checkbox" id="toggle-road" checked /></label>
@@ -51,8 +53,9 @@
   <aside id="left-panel" class="glass panel-float left">
     <div class="panel-head">
       <div class="tabs">
-        <button class="tab-btn active" data-tab="route" type="button">Route &amp; Places</button>
-        <button class="tab-btn" data-tab="hazards" type="button">Hazards &amp; Wind</button>
+        <button class="tab-btn active" data-tab="route" type="button">Route</button>
+        <button class="tab-btn" data-tab="hazards" type="button">Hazards</button>
+        <button class="tab-btn" data-tab="ai" type="button">AI &amp; API</button>
       </div>
       <button id="btn-collapse-left" class="collapse-btn" type="button" title="Collapse">-</button>
     </div>
@@ -128,6 +131,42 @@
         </div>
       </div>
 
+      <div id="tab-ai" class="tab-content hidden">
+        <div class="drawer-section">SPATIAL TWIN ASSISTANT</div>
+        <div class="chip-grid">
+          <button class="chip-btn" data-q="Schools near route" type="button">Schools near route</button>
+          <button class="chip-btn" data-q="Safe at +6h?" type="button">Safe at +6h?</button>
+          <button class="chip-btn" data-q="Simulate 14 m/s" type="button">Simulate 14 m/s</button>
+          <button class="chip-btn" data-q="Tall towers >=30m" type="button">Towers >= 30 m</button>
+        </div>
+        <div class="ai-input-row">
+          <input id="ai-query-input" type="text" placeholder="Ask: schools, EHTW, +6h, Saxion to MST..." />
+          <button id="btn-ai-ask" class="mini-btn" type="button">Ask</button>
+        </div>
+        <div id="ai-answer-box" class="ai-answer">Ask about nearby schools, wind forecast windows, tall building wakes, or airspace bounds.</div>
+
+        <div class="drawer-section">OGC API &amp; SERVICE ENDPOINTS</div>
+        <div class="api-box">
+          <label class="api-field">
+            <span>FastAPI</span>
+            <input id="api-fastapi-url" type="text" value="http://localhost:8000" />
+          </label>
+          <label class="api-field">
+            <span>pygeoapi</span>
+            <input id="api-pygeoapi-url" type="text" value="http://localhost:5000" />
+          </label>
+          <div class="api-actions">
+            <button id="btn-check-services" class="mini-btn wide" type="button">Check Services</button>
+            <span id="service-status-pill" class="svc-pill idle">Static Mode</span>
+          </div>
+          <div id="service-links" class="api-links">
+            <a id="lnk-fastapi-docs" href="http://localhost:8000/docs" target="_blank" rel="noopener">/docs</a>
+            <a id="lnk-fastapi-weather" href="http://localhost:8000/api/weather/live" target="_blank" rel="noopener">/api/weather/live</a>
+            <a id="lnk-pygeoapi-col" href="http://localhost:5000/collections?f=json" target="_blank" rel="noopener">/collections</a>
+          </div>
+        </div>
+      </div>
+
       <div class="action-row">
         <button id="btn-compute" class="btn-glass-sec" type="button">Recompute</button>
         <button id="btn-play" class="btn-accent" type="button">Launch Simulation</button>
@@ -181,6 +220,24 @@
       <button id="btn-export" class="mini-btn wide" type="button">Export 3D GeoJSON</button>
     </div>
   </aside>
+
+  <!-- Compact Collapsible Map Legend (Bottom Left) -->
+  <button id="btn-legend-toggle" class="glass legend-toggle" type="button">Legend</button>
+  <div id="map-legend" class="glass legend-popover hidden">
+    <div class="drawer-section">MAP KEY</div>
+    <div class="legend-row"><span class="sw sw-line-cyan"></span><span>Optimal 3D Corridor</span></div>
+    <div class="legend-row"><span class="sw sw-line-dash"></span><span>Shortest Baseline</span></div>
+    <div class="legend-row"><span class="sw sw-line-gold"></span><span>Ambulance Road Route</span></div>
+    <div class="legend-row"><span class="sw sw-wake"></span><span>Wind Building Wake</span></div>
+    <div class="legend-row"><span class="sw sw-tree"></span><span>AHN Tree Canopy (>= 5 m)</span></div>
+    <div class="legend-row"><span class="sw sw-nfz"></span><span>MST Helipad / NFZ</span></div>
+    <div class="legend-row"><span class="sw sw-ehtw"></span><span>EHTW Airport ATZ (RMZ)</span></div>
+    <div class="legend-ramp">
+      <span>SORA Risk:</span>
+      <div class="ramp-bar"></div>
+      <span class="ramp-lbls">Low / High</span>
+    </div>
+  </div>
 
   <!-- Live Flight HUD + Bottom Dock -->
   <div id="flight-hud" class="glass flight-hud hidden">

@@ -79,6 +79,24 @@ def haversine_m(lon1: float, lat1: float, lon2: float, lat2: float) -> float:
     return 2 * r * math.atan2(math.sqrt(a), math.sqrt(1 - a))
 
 
+def bag_sora_weight(func_str: str | None, units: int) -> float:
+    """Estimate SORA ground-risk occupancy weight from PDOK BAG function & unit count."""
+    f = (func_str or "").lower()
+    if "onderwijsfunctie" in f:
+        return 4.2
+    if "gezondheidszorgfunctie" in f:
+        return 3.8
+    if any(k in f for k in ("bijeenkomstfunctie", "sportfunctie", "logiesfunctie")):
+        return 2.6
+    if any(k in f for k in ("winkelfunctie", "kantoorfunctie")):
+        return 1.8
+    if "woonfunctie" in f:
+        return 1.0 + min(3.5, 0.28 * max(0, units - 1))
+    if "industriefunctie" in f or "overige gebruiksfunctie" in f:
+        return 0.55
+    return 1.0
+
+
 def build_grid_and_buildings() -> None:
     print("Reading AHN DTM/DSM rasters...")
     dtm = np.array(Image.open(RAW_DIR / "ahn_dtm_05m.tif"), dtype=np.float32)
@@ -96,9 +114,29 @@ def build_grid_and_buildings() -> None:
     max_obs = chm[: rows * block, : cols * block].reshape(rows, block, cols, block).max(axis=(1, 3))
     ground = dtm_clean[: rows * block, : cols * block].reshape(rows, block, cols, block).mean(axis=(1, 3))
 
-    # Flip north->south row 0 to south->north or keep row 0 = north (standard image order)
+    # Load PDOK BAG metadata keyed by stripped Pand ID
+    bag_meta: dict[str, tuple[str | None, int]] = {}
+    bag_path = RAW_DIR / "bag_pand_aoi.geojson"
+    if bag_path.exists():
+        print("Loading PDOK BAG metadata for building-function SORA weighting...")
+        with open(bag_path, encoding="utf-8") as f:
+            bag_fc = json.load(f)
+        for feat in bag_fc.get("features", []):
+            props = feat.get("properties") or {}
+            pid = props.get("identificatie")
+            if pid:
+                units_val = props.get("aantal_verblijfsobjecten") or 0
+                try:
+                    units_int = int(units_val)
+                except (TypeError, ValueError):
+                    units_int = 0
+                bag_meta[str(pid).replace("NL.IMBAG.Pand.", "")] = (props.get("gebruiksdoel"), units_int)
+        print(f"  Indexed {len(bag_meta)} PDOK BAG buildings")
+
     # Keep row 0 = north (y = max_y - (r + 0.5) * 50)
-    building_counts = np.zeros((rows, cols), dtype=np.int32)
+    building_counts = np.zeros((rows, cols), dtype=np.float32)
+    building_mask_2m = np.zeros(chm.shape, dtype=bool)
+    edu_health_cells: list[tuple[float, float, float]] = []
     tall_map: dict[str, dict] = {}
 
     print("Processing 3DBAG LoD2.2 buildings...")
@@ -107,6 +145,7 @@ def build_grid_and_buildings() -> None:
 
     x_min, x_max = AOI_RD_NEW["min_x"], AOI_RD_NEW["max_x"]
     y_min, y_max = AOI_RD_NEW["min_y"], AOI_RD_NEW["max_y"]
+    h_2m, w_2m = chm.shape
 
     def outer_ring(geom_dict: dict) -> list[list[float]]:
         gtype = geom_dict.get("type")
@@ -143,18 +182,37 @@ def build_grid_and_buildings() -> None:
         h_agl = float(h_max - h_gnd) if (h_max is not None and h_gnd is not None) else 8.0
         h_agl = max(0.0, min(h_agl, 120.0))
 
-        c0 = max(0, min(cols - 1, int((min(xs) - x_min) / 50.0)))
-        c1 = max(0, min(cols - 1, int((max(xs) - x_min) / 50.0)))
-        r0 = max(0, min(rows - 1, int((y_max - max(ys)) / 50.0)))
-        r1 = max(0, min(rows - 1, int((y_max - min(ys)) / 50.0)))
+        pid = props.get("identificatie")
+        clean_pid = str(pid).replace("NL.IMBAG.Pand.", "") if pid else ""
+        func_str, units = bag_meta.get(clean_pid, (None, 1))
+        sora_w = bag_sora_weight(func_str, units)
+
         if min(xs) <= x_max and max(xs) >= x_min and min(ys) <= y_max and max(ys) >= y_min:
+            # Mark 50m risk & max_obs grid
+            c0 = max(0, min(cols - 1, int((min(xs) - x_min) / 50.0)))
+            c1 = max(0, min(cols - 1, int((max(xs) - x_min) / 50.0)))
+            r0 = max(0, min(rows - 1, int((y_max - max(ys)) / 50.0)))
+            r1 = max(0, min(rows - 1, int((y_max - min(ys)) / 50.0)))
             for rr in range(r0, r1 + 1):
                 for cc in range(c0, c1 + 1):
-                    building_counts[rr, cc] += 1
+                    building_counts[rr, cc] += sora_w
                     if h_agl > max_obs[rr, cc]:
                         max_obs[rr, cc] = h_agl
 
-        pid = props.get("identificatie")
+            # Mark 2m building footprint (+2m buffer) to isolate vegetation canopies cleanly from roofs
+            mc0 = max(0, min(w_2m - 1, int((min(xs) - x_min) / 2.0) - 1))
+            mc1 = max(0, min(w_2m - 1, int((max(xs) - x_min) / 2.0) + 1))
+            mr0 = max(0, min(h_2m - 1, int((y_max - max(ys)) / 2.0) - 1))
+            mr1 = max(0, min(h_2m - 1, int((y_max - min(ys)) / 2.0) + 1))
+            building_mask_2m[mr0 : mr1 + 1, mc0 : mc1 + 1] = True
+
+            if func_str:
+                fl = func_str.lower()
+                if "onderwijsfunctie" in fl:
+                    edu_health_cells.append((c_lon, c_lat, 9.2))
+                elif "gezondheidszorgfunctie" in fl:
+                    edu_health_cells.append((c_lon, c_lat, 8.8))
+
         if pid and h_agl >= 22.0:
             prev = tall_map.get(pid)
             if prev is None or h_agl > prev["height_m"]:
@@ -164,16 +222,83 @@ def build_grid_and_buildings() -> None:
                     "lat": round(c_lat, 6),
                     "height_m": round(h_agl, 1),
                     "ground_m": round(float(h_gnd or 35.0), 1),
+                    "func": func_str or "overig",
+                    "units": units,
                 }
 
-    # Build SORA ground-risk grid from building density + OSM sensitive sites/parks/water
-    print("Computing SORA ground-risk surface from 3DBAG density and OSM...")
+    # Extract Visual 3D Tree Canopy clusters from AHN CHM outside 3DBAG building masks
+    print("Extracting AHN 3D tree canopy clusters outside 3DBAG footprints...")
+    tree_chm = np.where((~building_mask_2m) & (chm >= 5.0) & (chm < 38.0), chm, 0.0)
+    t_block = 12  # 24m x 24m clusters from 2m AHN grid
+    t_rows = h_2m // t_block
+    t_cols = w_2m // t_block
+    t_win = tree_chm[: t_rows * t_block, : t_cols * t_block].reshape(t_rows, t_block, t_cols, t_block)
+    t_gnd = dtm_clean[: t_rows * t_block, : t_cols * t_block].reshape(t_rows, t_block, t_cols, t_block).mean(axis=(1, 3))
+    t_frac = (t_win > 0.0).mean(axis=(1, 3))
+    t_max = t_win.max(axis=(1, 3))
+    t_p75 = np.percentile(t_win, 85, axis=(1, 3))
+
+    candidates = []
+    for tr in range(t_rows):
+        for tc in range(t_cols):
+            if t_frac[tr, tc] >= 0.18 and t_max[tr, tc] >= 6.5:
+                rx = x_min + (tc + 0.5) * (t_block * 2.0)
+                ry = y_max - (tr + 0.5) * (t_block * 2.0)
+                tlon, tlat = rd_to_wgs84(rx, ry)
+                cand_h = round(float(min(32.0, max(6.0, t_p75[tr, tc] * 0.6 + t_max[tr, tc] * 0.4))), 1)
+                rad_m = round(float(6.5 + min(6.5, t_frac[tr, tc] * 8.0)), 1)
+                candidates.append({
+                    "lon": tlon,
+                    "lat": tlat,
+                    "rx": rx,
+                    "ry": ry,
+                    "height_m": cand_h,
+                    "ground_m": round(float(t_gnd[tr, tc]), 1),
+                    "radius_m": rad_m,
+                    "score": float(t_frac[tr, tc] * cand_h),
+                })
+
+    # De-duplicate closely spaced clusters so canopies look clean across the full corridor
+    candidates.sort(key=lambda c: -c["score"])
+    selected_trees = []
+    grid_buckets: dict[tuple[int, int], list[tuple[float, float]]] = {}
+    min_spacing_m = 42.0
+    for cand in candidates:
+        bx, by = int(cand["rx"] // min_spacing_m), int(cand["ry"] // min_spacing_m)
+        too_close = False
+        for dbx in (-1, 0, 1):
+            for dby in (-1, 0, 1):
+                for sx, sy in grid_buckets.get((bx + dbx, by + dby), ()):
+                    if math.hypot(cand["rx"] - sx, cand["ry"] - sy) < min_spacing_m:
+                        too_close = True
+                        break
+                if too_close:
+                    break
+            if too_close:
+                break
+        if not too_close:
+            grid_buckets.setdefault((bx, by), []).append((cand["rx"], cand["ry"]))
+            selected_trees.append({
+                "lon": cand["lon"],
+                "lat": cand["lat"],
+                "height_m": cand["height_m"],
+                "ground_m": cand["ground_m"],
+                "radius_m": cand["radius_m"],
+            })
+            if len(selected_trees) >= 480:
+                break
+
+    (OUT_DIR / "tree_canopy.json").write_text(json.dumps(selected_trees), encoding="utf-8")
+    print(f"  tree_canopy.json: {len(selected_trees)} canopy clusters (CHM >= 5 m outside 3DBAG)")
+
+    # Build SORA ground-risk grid from BAG-weighted 3DBAG density + OSM + PDOK BGT
+    print("Computing SORA ground-risk surface from BAG density, OSM (railways/POIs), and PDOK BGT...")
     with open(RAW_DIR / "osm_corridor.json", encoding="utf-8") as f:
         osm = json.load(f)
 
     nodes = {el["id"]: (el["lon"], el["lat"]) for el in osm["elements"] if el["type"] == "node"}
 
-    risk = np.clip(1.0 + building_counts * 0.45, 1.0, 7.5)
+    risk = np.clip(1.0 + building_counts * 0.42, 1.0, 7.8)
     sensitive_zones = []
 
     def mark_cells(lon: float, lat: float, radius_m: float, value: float, mode: str) -> None:
@@ -192,11 +317,15 @@ def build_grid_and_buildings() -> None:
                         elif mode == "min":
                             risk[rr, cc2] = min(risk[rr, cc2], value)
 
+    for elon, elat, escore in edu_health_cells:
+        mark_cells(elon, elat, 65.0, escore, "max")
+
     for el in osm["elements"]:
         tags = el.get("tags") or {}
         amenity = tags.get("amenity")
         leisure = tags.get("leisure")
         waterway = tags.get("waterway")
+        railway = tags.get("railway")
 
         # Determine center coordinate
         if el["type"] == "node":
@@ -221,6 +350,10 @@ def build_grid_and_buildings() -> None:
             })
         elif amenity == "university":
             mark_cells(clon, clat, 120.0, 5.5, "max")
+        elif railway in ("rail", "light_rail") and el["type"] == "way":
+            pts = [nodes[nid] for nid in el["nodes"] if nid in nodes]
+            for plon, plat in pts:
+                mark_cells(plon, plat, 40.0, 6.8, "max")
         elif tags.get("highway") in ("motorway", "trunk", "primary", "secondary") and el["type"] == "way":
             road_risk = 7.2 if tags.get("highway") in ("motorway", "trunk") else 5.8
             pts = [nodes[nid] for nid in el["nodes"] if nid in nodes]
@@ -234,6 +367,25 @@ def build_grid_and_buildings() -> None:
             pts = [nodes[nid] for nid in el["nodes"] if nid in nodes]
             for plon, plat in pts:
                 mark_cells(plon, plat, 45.0, 1.0, "min")
+
+    # Apply PDOK BGT open water & green terrain risk reductions
+    for bgt_file, target_risk, rad_m in [
+        ("bgt_water.geojson", 1.2, 35.0),
+        ("bgt_green.geojson", 2.2, 35.0),
+    ]:
+        bgt_path = RAW_DIR / bgt_file
+        if bgt_path.exists():
+            with open(bgt_path, encoding="utf-8") as f:
+                bgt_fc = json.load(f)
+            bgt_feats = bgt_fc.get("features", [])
+            for feat in bgt_feats:
+                geom = feat.get("geometry") or {}
+                ring = outer_ring(geom)
+                if not ring:
+                    continue
+                for plon, plat in ring[::max(1, len(ring) // 4)]:
+                    mark_cells(plon, plat, rad_m, target_risk, "min")
+            print(f"  Applied PDOK BGT {bgt_file}: {len(bgt_feats)} features")
 
     sw_lon, sw_lat = rd_to_wgs84(x_min, y_min)
     ne_lon, ne_lat = rd_to_wgs84(x_max, y_max)
