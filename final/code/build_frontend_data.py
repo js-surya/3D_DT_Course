@@ -321,6 +321,26 @@ def build_grid_and_buildings() -> None:
     )
     print(f"  road_baseline.json: {road_km} km, {road_eta_sec // 60}m {road_eta_sec % 60}s")
 
+    # Export compact indexed road graph for any-to-any client-side ambulance routing
+    node_ids = list(road_nodes.keys())
+    id_to_idx = {nid: idx for idx, nid in enumerate(node_ids)}
+    compact_nodes = [[round(road_nodes[nid][0], 5), round(road_nodes[nid][1], 5)] for nid in node_ids]
+    compact_edges = []
+    seen = set()
+    for u, nbrs in adj.items():
+        ui = id_to_idx[u]
+        for v, d in nbrs:
+            vi = id_to_idx[v]
+            key = (ui, vi) if ui < vi else (vi, ui)
+            if key not in seen:
+                seen.add(key)
+                compact_edges.append([ui, vi, round(d, 1)])
+    (OUT_DIR / "road_graph.json").write_text(
+        json.dumps({"nodes": compact_nodes, "edges": compact_edges}),
+        encoding="utf-8",
+    )
+    print(f"  road_graph.json: {len(compact_nodes)} nodes, {len(compact_edges)} edges")
+
     # Copy sample_weather.json to frontend data for offline fallback
     sample_weather = DATA_DIR / "sample_weather.json"
     if sample_weather.exists():
