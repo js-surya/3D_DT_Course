@@ -1,0 +1,296 @@
+[
+  {
+    "name": "Al Ummah",
+    "category": "school",
+    "lon": 6.896956,
+    "lat": 52.212942
+  },
+  {
+    "name": "Montessori Basisschool Het Zeggelt",
+    "category": "school",
+    "lon": 6.894012,
+    "lat": 52.234241
+  },
+  {
+    "name": "Greijdanus College",
+    "category": "school",
+    "lon": 6.897637,
+    "lat": 52.238084
+  },
+  {
+    "name": "Bonhoeffer College Bruggertstraat",
+    "category": "school",
+    "lon": 6.856264,
+    "lat": 52.217845
+  },
+  {
+    "name": "Basisschool La Res",
+    "category": "school",
+    "lon": 6.865425,
+    "lat": 52.230125
+  },
+  {
+    "name": "Basisschool De Triangel",
+    "category": "school",
+    "lon": 6.858096,
+    "lat": 52.211817
+  },
+  {
+    "name": "OJBS Het Palet",
+    "category": "school",
+    "lon": 6.857577,
+    "lat": 52.213009
+  },
+  {
+    "name": "OBS De Spinner",
+    "category": "school",
+    "lon": 6.875422,
+    "lat": 52.211982
+  },
+  {
+    "name": "CBS De Zevenster",
+    "category": "school",
+    "lon": 6.861111,
+    "lat": 52.23092
+  },
+  {
+    "name": "Basisschool de Zonnewijzer",
+    "category": "school",
+    "lon": 6.861579,
+    "lat": 52.230422
+  },
+  {
+    "name": "Kentalis Professor Huizingschool",
+    "category": "school",
+    "lon": 6.877854,
+    "lat": 52.232457
+  },
+  {
+    "name": "Kentalis Maatman College",
+    "category": "school",
+    "lon": 6.877606,
+    "lat": 52.233026
+  },
+  {
+    "name": "SBO Ari\u00ebnsschool",
+    "category": "school",
+    "lon": 6.878838,
+    "lat": 52.235636
+  },
+  {
+    "name": "de Vlinder",
+    "category": "kindergarten",
+    "lon": 6.851754,
+    "lat": 52.247212
+  },
+  {
+    "name": "Onderwijscentrum Het Roessingh",
+    "category": "school",
+    "lon": 6.877663,
+    "lat": 52.23088
+  },
+  {
+    "name": "Kinderopvang de Kijkdoos",
+    "category": "kindergarten",
+    "lon": 6.89738,
+    "lat": 52.232076
+  },
+  {
+    "name": "Basisschool Bonifatius",
+    "category": "school",
+    "lon": 6.88506,
+    "lat": 52.239752
+  },
+  {
+    "name": "Basisschool Menkotoren",
+    "category": "school",
+    "lon": 6.89759,
+    "lat": 52.238679
+  },
+  {
+    "name": "OBS Roombeek",
+    "category": "school",
+    "lon": 6.896171,
+    "lat": 52.232213
+  },
+  {
+    "name": "Het Stedelijk",
+    "category": "school",
+    "lon": 6.883846,
+    "lat": 52.233736
+  },
+  {
+    "name": "CBS Anna van Buren",
+    "category": "school",
+    "lon": 6.896412,
+    "lat": 52.232503
+  },
+  {
+    "name": "Panta Rhei College",
+    "category": "school",
+    "lon": 6.880747,
+    "lat": 52.231262
+  },
+  {
+    "name": "CBS Anna van Buren",
+    "category": "school",
+    "lon": 6.897153,
+    "lat": 52.232617
+  },
+  {
+    "name": "NEON College",
+    "category": "school",
+    "lon": 6.88563,
+    "lat": 52.229192
+  },
+  {
+    "name": "Basisschool La Res",
+    "category": "school",
+    "lon": 6.904839,
+    "lat": 52.221291
+  },
+  {
+    "name": "Montessori Basisschool Het Zeggelt",
+    "category": "school",
+    "lon": 6.894025,
+    "lat": 52.225061
+  },
+  {
+    "name": "Prinseschool",
+    "category": "school",
+    "lon": 6.898988,
+    "lat": 52.226444
+  },
+  {
+    "name": "IOK De Globe",
+    "category": "school",
+    "lon": 6.898308,
+    "lat": 52.225127
+  },
+  {
+    "name": "Basisschool ESV",
+    "category": "school",
+    "lon": 6.903636,
+    "lat": 52.232574
+  },
+  {
+    "name": "Prinseschool",
+    "category": "school",
+    "lon": 6.885781,
+    "lat": 52.218432
+  },
+  {
+    "name": "International School Twente",
+    "category": "school",
+    "lon": 6.8817,
+    "lat": 52.21363
+  },
+  {
+    "name": "SBO De Huifkar",
+    "category": "school",
+    "lon": 6.877523,
+    "lat": 52.231008
+  },
+  {
+    "name": "De Noorderkroon",
+    "category": "school",
+    "lon": 6.86607,
+    "lat": 52.214519
+  },
+  {
+    "name": "de Triangel",
+    "category": "kindergarten",
+    "lon": 6.860426,
+    "lat": 52.211256
+  },
+  {
+    "name": "School",
+    "category": "school",
+    "lon": 6.885577,
+    "lat": 52.218396
+  },
+  {
+    "name": "School",
+    "category": "school",
+    "lon": 6.896252,
+    "lat": 52.232217
+  },
+  {
+    "name": "Zone.college",
+    "category": "school",
+    "lon": 6.858534,
+    "lat": 52.232862
+  },
+  {
+    "name": "School",
+    "category": "school",
+    "lon": 6.899314,
+    "lat": 52.226568
+  },
+  {
+    "name": "Medisch Spectrum Twente",
+    "category": "hospital",
+    "lon": 6.892162,
+    "lat": 52.216119
+  },
+  {
+    "name": "ROC van Twente",
+    "category": "school",
+    "lon": 6.888836,
+    "lat": 52.21929
+  },
+  {
+    "name": "Kindergarten",
+    "category": "kindergarten",
+    "lon": 6.897281,
+    "lat": 52.225909
+  },
+  {
+    "name": "School",
+    "category": "school",
+    "lon": 6.894154,
+    "lat": 52.225046
+  },
+  {
+    "name": "Babbeloes",
+    "category": "school",
+    "lon": 6.89445,
+    "lat": 52.226071
+  },
+  {
+    "name": "School",
+    "category": "school",
+    "lon": 6.904643,
+    "lat": 52.22106
+  },
+  {
+    "name": "School",
+    "category": "school",
+    "lon": 6.861835,
+    "lat": 52.230526
+  },
+  {
+    "name": "School",
+    "category": "school",
+    "lon": 6.857017,
+    "lat": 52.215927
+  },
+  {
+    "name": "De Bron",
+    "category": "school",
+    "lon": 6.876392,
+    "lat": 52.210245
+  },
+  {
+    "name": "School",
+    "category": "school",
+    "lon": 6.877798,
+    "lat": 52.232872
+  },
+  {
+    "name": "School",
+    "category": "school",
+    "lon": 6.878864,
+    "lat": 52.235607
+  }
+]

@@ -56,7 +56,7 @@ def fetch_pdok_bag(max_pages: int = 25) -> None:
     print(f"  Saved {out_path} ({len(all_features)} buildings)")
 
 
-def fetch_3dbag_wfs(batch_size: int = 5000, max_batches: int = 5) -> None:
+def fetch_3dbag_wfs(batch_size: int = 5000, max_batches: int = 12) -> None:
     print("Fetching 3DBAG LoD2.2 roof heights (WFS)...")
     bbox = f"{AOI_RD_NEW['min_x']},{AOI_RD_NEW['min_y']},{AOI_RD_NEW['max_x']},{AOI_RD_NEW['max_y']},EPSG:28992"
     all_features = []
