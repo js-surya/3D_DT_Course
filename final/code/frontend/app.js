@@ -6,24 +6,31 @@ const OPEN_METEO_URL =
 const THREE_DBAG_TILESET =
   "https://3dbag.fsn1.your-objectstorage.com/v20250903/cesium3dtiles/lod22/tileset.json";
 
+function getCartoKey() {
+  return window.CARTO_API_KEY || localStorage.getItem("carto_api_key") || "";
+}
+
+function makeCartoProvider(stylePath, credit) {
+  const key = getCartoKey();
+  const suffix = key ? `@2x.png?key=${encodeURIComponent(key)}` : ".png";
+  return new Cesium.UrlTemplateImageryProvider({
+    url: `https://{s}.basemaps.cartocdn.com/${stylePath}/{z}/{x}/{y}${suffix}`,
+    subdomains: ["a", "b", "c", "d"],
+    tileWidth: key ? 512 : 256,
+    tileHeight: key ? 512 : 256,
+    maximumLevel: 19,
+    credit,
+  });
+}
+
 const BASEMAPS = {
   aerial: () =>
     new Cesium.UrlTemplateImageryProvider({
       url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
       credit: "Esri World Imagery",
     }),
-  dark: () =>
-    new Cesium.UrlTemplateImageryProvider({
-      url: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png",
-      subdomains: ["a", "b", "c", "d"],
-      credit: "CartoDB Dark Matter / OpenStreetMap",
-    }),
-  voyager: () =>
-    new Cesium.UrlTemplateImageryProvider({
-      url: "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png",
-      subdomains: ["a", "b", "c", "d"],
-      credit: "CartoDB Voyager / OpenStreetMap",
-    }),
+  dark: () => makeCartoProvider("rastertiles/dark_all", "CARTO Dark Matter / OpenStreetMap"),
+  voyager: () => makeCartoProvider("rastertiles/voyager", "CARTO Voyager / OpenStreetMap"),
   osm: () =>
     new Cesium.OpenStreetMapImageryProvider({
       url: "https://tile.openstreetmap.org/",

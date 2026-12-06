@@ -22,6 +22,7 @@ dist/
 # Secrets and local environment configuration
 .env
 .env.*
+final/code/frontend/local-config.js
 
 # Course handout files (kept locally only)
 details/
