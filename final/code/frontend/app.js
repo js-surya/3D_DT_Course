@@ -950,8 +950,9 @@ async function loadStyled3DBAG() {
     tileset.style = new Cesium.Cesium3DTileStyle({
       color: {
         conditions: [
-          ["(${b3_h_max} - ${b3_h_maaiveld}) >= 22", "color('#fb923c', 0.92)"],
-          ["(${b3_h_max} - ${b3_h_maaiveld}) >= 12", "color('#60a5fa', 0.88)"],
+          ["${b3_h_nok} === undefined || ${b3_h_nok} === null || ${b3_h_maaiveld} === undefined || ${b3_h_maaiveld} === null", "color('#cbd5e1', 0.86)"],
+          ["(${b3_h_nok} - ${b3_h_maaiveld}) >= 22", "color('#fb923c', 0.92)"],
+          ["(${b3_h_nok} - ${b3_h_maaiveld}) >= 12", "color('#60a5fa', 0.88)"],
           ["true", "color('#cbd5e1', 0.86)"],
         ],
       },
