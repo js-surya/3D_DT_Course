@@ -1,0 +1,50 @@
+# Operating system and editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Python environments and caches
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.pytest_cache/
+
+# Node / frontend dependencies
+node_modules/
+dist/
+
+# Secrets and local environment configuration
+.env
+.env.*
+
+# Course handout files (kept locally only)
+details/
+
+# Large geospatial data files (document sources in final/data/README.md)
+*.laz
+*.las
+*.tif
+*.tiff
+*.gpkg
+*.zip
+*.7z
+
+# AI assistant config, cache, and scratch files
+.agent/
+.agents/
+.aider*
+.claude/
+.codex/
+.copilot/
+.cursor/
+.gemini/
+.windsurf/
+AGENTS.md
+CLAUDE.md
+GEMINI.md
