@@ -1,0 +1,12 @@
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+requests>=2.32.0
+numpy>=1.26.0
+scipy>=1.13.0
+geopandas>=1.0.0
+shapely>=2.0.0
+rasterio>=1.4.0
+owslib>=0.31.0
+osmnx>=1.9.0
+networkx>=3.3
+pygeoapi>=0.18.0

@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Enschede 3D Medical Drone Corridor Twin</title>
+  <script src="https://cesium.com/downloads/cesiumjs/releases/1.123/Build/Cesium/Cesium.js"></script>
+  <link href="https://cesium.com/downloads/cesiumjs/releases/1.123/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">Enschede 3D Medical Drone Corridor</div>
+    <div id="weather-banner" class="weather-banner">Loading Open-Meteo wind telemetry...</div>
+    <div id="status-badge" class="badge cleared">INITIALIZING</div>
+  </header>
+
+  <main class="layout">
+    <aside class="panel left">
+      <h2>Mission Controls</h2>
+      <label>Origin
+        <input type="text" value="UT Campus / Kennispark" readonly />
+      </label>
+      <label>Destination
+        <input type="text" value="Medisch Spectrum Twente (MST)" readonly />
+      </label>
+      <label>Aircraft Profile
+        <select id="drone-select">
+          <option value="12.5">Avy Aera VTOL (max 12.5 m/s)</option>
+          <option value="15.0">RigiTech Eiger (max 15.0 m/s)</option>
+        </select>
+      </label>
+      <label class="check">
+        <input type="checkbox" id="toggle-helipad" checked />
+        MST Trauma Helipad Active (250 m buffer)
+      </label>
+      <label class="check">
+        <input type="checkbox" id="toggle-3dbag" checked />
+        3DBAG LoD2.2 Buildings
+      </label>
+      <button id="btn-refresh" class="btn-primary">Refresh Live Weather Gate</button>
+      <p class="note">Prototype starter ready for Vercel static hosting. 3D A* solver and OGC API layers connect in W5-W6.</p>
+    </aside>
+
+    <section id="cesiumContainer" class="viewport"></section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

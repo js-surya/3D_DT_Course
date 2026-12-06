@@ -1,0 +1,38 @@
+{
+  "type": "FeatureCollection",
+  "name": "airspace_geozones",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "mst_helipad",
+        "name": "MST Trauma Helipad Reference Buffer",
+        "type": "helipad_exclusion",
+        "source": "GoDrone (LVNL) reference digitized for simulation",
+        "radius_m": 250,
+        "max_alt_m": 150,
+        "dynamic_toggle": true
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [6.8908, 52.2162]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "ut_kennispark_vertiport",
+        "name": "UT / Kennispark Medical Dispatch Pad",
+        "type": "origin_hub",
+        "source": "Project reference hub",
+        "radius_m": 75,
+        "max_alt_m": 120,
+        "dynamic_toggle": false
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [6.8520, 52.2390]
+      }
+    }
+  ]
+}
