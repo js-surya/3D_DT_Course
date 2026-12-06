@@ -15,6 +15,7 @@
       <span class="brand">Enschede 3D Medical Drone Corridor</span>
       <span class="sub-brand">UT / Kennispark to MST Hospital</span>
     </div>
+    <div class="live-pill"><span class="pulse-dot"></span><span id="live-clock">LIVE</span></div>
     <div id="weather-banner" class="weather-banner">Loading Open-Meteo wind telemetry...</div>
     <div id="status-badge" class="badge cleared">INITIALIZING</div>
   </header>
@@ -108,6 +109,10 @@
           </div>
           <div class="drawer-section">3D TWIN LAYERS</div>
           <label class="switch-row compact">
+            <span>3D Wind Flow Particles</span>
+            <input type="checkbox" id="toggle-wind-particles" checked />
+          </label>
+          <label class="switch-row compact">
             <span>3DBAG Buildings (LoD2.2)</span>
             <input type="checkbox" id="toggle-3dbag" checked />
           </label>
@@ -150,15 +155,25 @@
         <div class="hud-item"><span>SPEED</span><strong id="hud-spd">--</strong></div>
         <div class="hud-item"><span>HEADING</span><strong id="hud-hdg">--</strong></div>
         <div class="hud-item"><span>BATTERY</span><strong id="hud-bat">100%</strong></div>
+        <div class="hud-item"><span>AMBULANCE</span><strong id="hud-amb">0%</strong></div>
       </div>
 
-      <div class="playback-bar">
-        <div class="cam-btns">
-          <button id="cam-overview" class="cam-btn active">Overview</button>
-          <button id="cam-corridor" class="cam-btn">Corridor Tilt</button>
-          <button id="cam-chase" class="cam-btn">Chase Drone</button>
+      <div class="bottom-dock">
+        <div class="forecast-bar">
+          <button id="btn-forecast-play" class="cam-btn" type="button">Play 24h Wind</button>
+          <span class="forecast-lbl">Forecast Hour:</span>
+          <input type="range" id="forecast-hour" min="0" max="23" value="12" />
+          <strong id="forecast-time-label" class="progress-text">Now</strong>
         </div>
-        <div id="flight-progress-text" class="progress-text">Ready: 0%</div>
+
+        <div class="playback-bar">
+          <div class="cam-btns">
+            <button id="cam-overview" class="cam-btn active">Overview</button>
+            <button id="cam-corridor" class="cam-btn">Corridor Tilt</button>
+            <button id="cam-chase" class="cam-btn">Chase Drone</button>
+          </div>
+          <div id="flight-progress-text" class="progress-text">Ready: Drone 0% | Ambulance 0%</div>
+        </div>
       </div>
     </section>
 

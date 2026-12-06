@@ -108,7 +108,11 @@ const state = {
   customNfzs: [],
   placingNfz: false,
   activeBasemap: "voyager",
-  weather: { w10: 5.0, w80: 7.5, w120: 9.0, dir80: 255, gusts: 9.8, precip: 0.0, source: "loading" },
+  hourlyWeather: null,
+  forecastHourIdx: new Date().getUTCHours(),
+  forecastPlaying: false,
+  forecastTimer: null,
+  weather: { w10: 5.0, w80: 7.5, w120: 9.0, dir80: 255, gusts: 9.8, precip: 0.0, source: "loading", timeStr: "" },
   lastRouteGeoJSON: null,
   currentRoute: null,
   isPlaying: false,
@@ -129,12 +133,17 @@ const layerGroups = {
   compareEntity: null,
   roadEntity: null,
   helipadEntity: null,
+  heliEntity: null,
   eventNfzEntity: null,
   droneEntity: null,
   droneShadowEntity: null,
   tetherEntity: null,
+  ambulanceEntity: null,
+  windCollection: null,
   tileset: null,
 };
+
+const windParticles = [];
 
 function sampleGroundNap(lon, lat) {
   if (!state.grid) return 35.0;
@@ -285,6 +294,28 @@ function addStaticHubs() {
       material: Cesium.Color.RED.withAlpha(0.15),
       outline: true,
       outlineColor: Cesium.Color.RED.withAlpha(0.85),
+    },
+  });
+
+  if (layerGroups.heliEntity) viewer.entities.remove(layerGroups.heliEntity);
+  layerGroups.heliEntity = viewer.entities.add({
+    name: "MST Trauma Helicopter (Lifeliner Active)",
+    show: document.getElementById("toggle-helipad").checked,
+    position: Cesium.Cartesian3.fromDegrees(HELIPAD.lon, HELIPAD.lat, heliG + 95),
+    billboard: {
+      image: "assets/helicopter.svg",
+      width: 40,
+      height: 40,
+      disableDepthTestDistance: Number.POSITIVE_INFINITY,
+    },
+    label: {
+      text: "Trauma Heli",
+      font: "600 10px sans-serif",
+      pixelOffset: new Cesium.Cartesian2(0, -24),
+      fillColor: Cesium.Color.WHITE,
+      showBackground: true,
+      backgroundColor: Cesium.Color.CRIMSON.withAlpha(0.85),
+      disableDepthTestDistance: Number.POSITIVE_INFINITY,
     },
   });
 
@@ -899,7 +930,7 @@ function updateUIAndRender() {
   const naiveRoute = solve3DCorridor([], 0.0, wind);
   state.currentRoute = route;
 
-  ["routeEntity", "wallEntity", "compareEntity", "droneEntity", "droneShadowEntity", "tetherEntity"].forEach((k) => {
+  ["routeEntity", "wallEntity", "compareEntity", "droneEntity", "droneShadowEntity", "tetherEntity", "ambulanceEntity"].forEach((k) => {
     if (layerGroups[k]) {
       viewer.entities.remove(layerGroups[k]);
       layerGroups[k] = null;
@@ -1067,6 +1098,41 @@ function updateUIAndRender() {
       material: new Cesium.PolylineDashMaterialProperty({ color: Cesium.Color.CYAN, dashLength: 8 }),
     },
   });
+
+  if (state.roadBaseline && state.roadBaseline.coordinates.length >= 2) {
+    const dir = document.getElementById("direction-select").value;
+    const roadPts = dir === "ut_to_mst" ? state.roadBaseline.coordinates : [...state.roadBaseline.coordinates].reverse();
+    const [alon, alat] = roadPts[0];
+    const ag = sampleGroundNap(alon, alat) + GEOID_OFFSET_M;
+    layerGroups.ambulanceEntity = viewer.entities.add({
+      name: "Ground Ambulance (Road Baseline)",
+      position: Cesium.Cartesian3.fromDegrees(alon, alat, ag + 12),
+      billboard: {
+        image: "assets/ambulance.svg",
+        width: 34,
+        height: 34,
+        disableDepthTestDistance: Number.POSITIVE_INFINITY,
+      },
+      label: {
+        text: "Ambulance",
+        font: "600 10px sans-serif",
+        pixelOffset: new Cesium.Cartesian2(0, -22),
+        fillColor: Cesium.Color.BLACK,
+        showBackground: true,
+        backgroundColor: Cesium.Color.GOLD.withAlpha(0.9),
+        disableDepthTestDistance: Number.POSITIVE_INFINITY,
+      },
+    });
+  }
+}
+
+function samplePolylineProgress(coords, progress) {
+  if (!coords || coords.length < 2) return coords[0] || [6.852, 52.239];
+  const exact = Math.max(0, Math.min(1, progress)) * (coords.length - 1);
+  const idx = Math.floor(exact);
+  const t = exact - idx;
+  const a = coords[idx], b = coords[Math.min(idx + 1, coords.length - 1)];
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 }
 
 function stopFlightAnimation() {
@@ -1100,6 +1166,12 @@ function toggleFlightAnimation() {
   const drone = DRONES[document.getElementById("drone-select").value];
   const wind = getActiveWind();
   const windToRad = ((wind.dir80 + 180) % 360) * (Math.PI / 180);
+  const dir = document.getElementById("direction-select").value;
+  const roadPts = state.roadBaseline
+    ? (dir === "ut_to_mst" ? state.roadBaseline.coordinates : [...state.roadBaseline.coordinates].reverse())
+    : [];
+  const roadEtaSec = state.roadBaseline ? state.roadBaseline.eta_seconds : 650;
+  const speedRatio = physics.totalSec / Math.max(1, roadEtaSec);
   const simDurationMs = 18000;
 
   function step(now) {
@@ -1108,9 +1180,11 @@ function toggleFlightAnimation() {
     state.animLastTs = now;
     state.animProgress += dt / simDurationMs;
 
+    const ambProgress = Math.min(1.0, state.animProgress * speedRatio);
     if (state.animProgress >= 1.0) {
       state.animProgress = 1.0;
-      document.getElementById("flight-progress-text").textContent = "Arrived: 100%";
+      const ambPct = Math.round(ambProgress * 100);
+      document.getElementById("flight-progress-text").textContent = `Drone Arrived: 100% | Ambulance: ${ambPct}%`;
       drawElevationProfile(pts, 1.0);
       stopFlightAnimation();
       return;
@@ -1140,11 +1214,19 @@ function toggleFlightAnimation() {
       lon, lat, gEllip + 0.6, lon, lat, ellipAlt,
     ]);
 
+    if (layerGroups.ambulanceEntity && roadPts.length >= 2) {
+      const [alon, alat] = samplePolylineProgress(roadPts, ambProgress);
+      const ag = sampleGroundNap(alon, alat) + GEOID_OFFSET_M;
+      layerGroups.ambulanceEntity.position = Cesium.Cartesian3.fromDegrees(alon, alat, ag + 12);
+    }
+
+    const ambPct = Math.round(ambProgress * 100);
     document.getElementById("hud-alt").textContent = `${Math.round(agl)} m`;
     document.getElementById("hud-spd").textContent = `${segSpeed.toFixed(1)} m/s`;
     document.getElementById("hud-hdg").textContent = `${Math.round(hdg)} deg`;
     document.getElementById("hud-bat").textContent = `${batPct}%`;
-    document.getElementById("flight-progress-text").textContent = `In Flight: ${Math.round(state.animProgress * 100)}%`;
+    document.getElementById("hud-amb").textContent = `${ambPct}%`;
+    document.getElementById("flight-progress-text").textContent = `Drone: ${Math.round(state.animProgress * 100)}% | Ambulance: ${ambPct}%`;
     drawElevationProfile(pts, state.animProgress);
 
     state.animHandle = requestAnimationFrame(step);
@@ -1209,6 +1291,7 @@ function applyPreset(name) {
     document.getElementById("gust-slider-wrap").classList.add("hidden");
   }
   if (layerGroups.helipadEntity) layerGroups.helipadEntity.show = document.getElementById("toggle-helipad").checked;
+  if (layerGroups.heliEntity) layerGroups.heliEntity.show = document.getElementById("toggle-helipad").checked;
   if (layerGroups.eventNfzEntity) layerGroups.eventNfzEntity.show = document.getElementById("toggle-event-nfz").checked;
   updateUIAndRender();
 }
@@ -1223,20 +1306,109 @@ async function fetchWithTimeout(url, timeoutMs = 3500) {
   }
 }
 
+function applyForecastHour(idx, rerender = true) {
+  if (!state.hourlyWeather) return;
+  const h = state.hourlyWeather;
+  const safeIdx = Math.max(0, Math.min(h.time.length - 1, idx));
+  state.forecastHourIdx = safeIdx;
+  state.weather = {
+    w10: h.wind_speed_10m[safeIdx],
+    w80: h.wind_speed_80m[safeIdx],
+    w120: h.wind_speed_120m[safeIdx],
+    dir80: h.wind_direction_80m[safeIdx],
+    gusts: h.wind_gusts_10m[safeIdx],
+    precip: h.precipitation[safeIdx],
+    source: state.weather.source === "live" ? "live" : "cached",
+    timeStr: h.time[safeIdx] ? h.time[safeIdx].slice(11, 16) + " UTC" : "",
+  };
+  const slider = document.getElementById("forecast-hour");
+  const lbl = document.getElementById("forecast-time-label");
+  if (slider) slider.value = String(safeIdx);
+  if (lbl) lbl.textContent = state.weather.timeStr || `+${safeIdx}h`;
+  if (rerender) updateUIAndRender();
+}
+
+function initWindParticles() {
+  if (!state.grid) return;
+  layerGroups.windCollection = viewer.scene.primitives.add(new Cesium.PolylineCollection());
+  const b = state.grid.wgs84_bounds;
+  for (let i = 0; i < 32; i++) {
+    const lon = b.min_lon + Math.random() * (b.max_lon - b.min_lon);
+    const lat = b.min_lat + Math.random() * (b.max_lat - b.min_lat);
+    const alt = 115 + Math.random() * 35;
+    const pl = layerGroups.windCollection.add({
+      positions: Cesium.Cartesian3.fromDegreesArrayHeights([lon, lat, alt, lon + 0.001, lat, alt]),
+      width: 2.0,
+      material: Cesium.Material.fromType("Color", {
+        color: Cesium.Color.fromCssColorString("#38bdf8").withAlpha(0.55),
+      }),
+    });
+    windParticles.push({ lon, lat, alt, pl });
+  }
+}
+
+function startAmbientLoop() {
+  let prev = performance.now();
+  function tick(now) {
+    const dt = Math.min(0.1, (now - prev) / 1000.0);
+    prev = now;
+
+    // 1. Orbit MST Trauma Helicopter when active
+    if (layerGroups.heliEntity && document.getElementById("toggle-helipad").checked) {
+      const angle = (now / 4500.0) % (Math.PI * 2);
+      const rDegLat = 145 / 110540;
+      const rDegLon = 145 / (111320 * Math.cos((HELIPAD.lat * Math.PI) / 180));
+      const hlon = HELIPAD.lon + Math.cos(angle) * rDegLon;
+      const hlat = HELIPAD.lat + Math.sin(angle) * rDegLat;
+      const hg = sampleGroundNap(hlon, hlat) + GEOID_OFFSET_M;
+      layerGroups.heliEntity.position = Cesium.Cartesian3.fromDegrees(hlon, hlat, hg + 95);
+      layerGroups.heliEntity.billboard.rotation = -angle;
+    }
+
+    // 2. Drift 3D Wind Streamlines continuously along active wind vector
+    if (layerGroups.windCollection && state.grid) {
+      const showParticles = document.getElementById("toggle-wind-particles").checked;
+      layerGroups.windCollection.show = showParticles;
+      if (showParticles) {
+        const wind = getActiveWind();
+        const downwindRad = ((wind.dir80 + 180) % 360) * (Math.PI / 180);
+        const speedVis = Math.max(25.0, wind.w80 * 28.0); // visible m/s stream speed
+        const streakLen = Math.max(90.0, Math.min(340.0, wind.w80 * 32.0));
+        const b = state.grid.wgs84_bounds;
+
+        const vx = Math.sin(downwindRad) * speedVis;
+        const vy = Math.cos(downwindRad) * speedVis;
+        const lx = Math.sin(downwindRad) * streakLen;
+        const ly = Math.cos(downwindRad) * streakLen;
+
+        for (let i = 0; i < windParticles.length; i++) {
+          const p = windParticles[i];
+          const cosLat = Math.cos((p.lat * Math.PI) / 180);
+          p.lon += (vx * dt) / (111320 * cosLat);
+          p.lat += (vy * dt) / 110540;
+          if (p.lon < b.min_lon) p.lon = b.max_lon;
+          if (p.lon > b.max_lon) p.lon = b.min_lon;
+          if (p.lat < b.min_lat) p.lat = b.max_lat;
+          if (p.lat > b.max_lat) p.lat = b.min_lat;
+
+          const lon2 = p.lon + lx / (111320 * cosLat);
+          const lat2 = p.lat + ly / 110540;
+          p.pl.positions = Cesium.Cartesian3.fromDegreesArrayHeights([p.lon, p.lat, p.alt, lon2, lat2, p.alt]);
+        }
+      }
+    }
+
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+}
+
 async function loadCachedWeather() {
   try {
     const fb = await fetch("data/sample_weather.json").then((r) => r.json());
-    const h = fb.hourly;
-    const idx = Math.min(new Date().getUTCHours(), h.time.length - 1);
-    state.weather = {
-      w10: h.wind_speed_10m[idx],
-      w80: h.wind_speed_80m[idx],
-      w120: h.wind_speed_120m[idx],
-      dir80: h.wind_direction_80m[idx],
-      gusts: h.wind_gusts_10m[idx],
-      precip: h.precipitation[idx],
-      source: "cached",
-    };
+    state.hourlyWeather = fb.hourly;
+    state.weather.source = "cached";
+    applyForecastHour(new Date().getUTCHours(), false);
   } catch (_) {}
 }
 
@@ -1245,18 +1417,11 @@ async function loadLiveWeather() {
     const res = await fetchWithTimeout(OPEN_METEO_URL, 3500);
     if (!res.ok) return;
     const data = await res.json();
-    const h = data.hourly;
-    const idx = Math.min(new Date().getUTCHours(), h.time.length - 1);
-    state.weather = {
-      w10: h.wind_speed_10m[idx],
-      w80: h.wind_speed_80m[idx],
-      w120: h.wind_speed_120m[idx],
-      dir80: h.wind_direction_80m[idx],
-      gusts: h.wind_gusts_10m[idx],
-      precip: h.precipitation[idx],
-      source: "live",
-    };
-    updateUIAndRender();
+    state.hourlyWeather = data.hourly;
+    state.weather.source = "live";
+    const clk = document.getElementById("live-clock");
+    if (clk) clk.textContent = `LIVE ${new Date().toTimeString().slice(0, 5)}`;
+    applyForecastHour(state.forecastHourIdx, true);
   } catch (err) {
     console.warn("Live Open-Meteo fetch timed out or failed; keeping cached weather.", err);
   }
@@ -1306,9 +1471,12 @@ async function init() {
     buildRoadBaseline();
     buildSensitiveMarkers();
     buildSmoothRiskHeatmap();
+    initWindParticles();
     updateUIAndRender();
+    startAmbientLoop();
 
     setTimeout(loadLiveWeather, 50);
+    setInterval(loadLiveWeather, 60000);
     loadStyled3DBAG();
   } catch (err) {
     console.error("Twin initialization failed:", err);
@@ -1339,7 +1507,30 @@ document.getElementById("drone-select").addEventListener("change", updateUIAndRe
 
 document.getElementById("toggle-helipad").addEventListener("change", (e) => {
   if (layerGroups.helipadEntity) layerGroups.helipadEntity.show = e.target.checked;
+  if (layerGroups.heliEntity) layerGroups.heliEntity.show = e.target.checked;
   updateUIAndRender();
+});
+
+document.getElementById("forecast-hour").addEventListener("input", (e) => {
+  applyForecastHour(parseInt(e.target.value, 10), true);
+});
+
+document.getElementById("btn-forecast-play").addEventListener("click", () => {
+  const btn = document.getElementById("btn-forecast-play");
+  if (state.forecastPlaying) {
+    state.forecastPlaying = false;
+    clearInterval(state.forecastTimer);
+    btn.textContent = "Play 24h Wind";
+    btn.classList.remove("active");
+  } else {
+    state.forecastPlaying = true;
+    btn.textContent = "Pause 24h";
+    btn.classList.add("active");
+    state.forecastTimer = setInterval(() => {
+      const nextIdx = (state.forecastHourIdx + 1) % 24;
+      applyForecastHour(nextIdx, true);
+    }, 850);
+  }
 });
 document.getElementById("toggle-event-nfz").addEventListener("change", (e) => {
   if (layerGroups.eventNfzEntity) layerGroups.eventNfzEntity.show = e.target.checked;
