@@ -108,27 +108,51 @@ def build_grid_and_buildings() -> None:
     x_min, x_max = AOI_RD_NEW["min_x"], AOI_RD_NEW["max_x"]
     y_min, y_max = AOI_RD_NEW["min_y"], AOI_RD_NEW["max_y"]
 
+    def outer_ring(geom_dict: dict) -> list[list[float]]:
+        gtype = geom_dict.get("type")
+        coords = geom_dict.get("coordinates") or []
+        if gtype == "Polygon" and coords:
+            return coords[0]
+        if gtype == "MultiPolygon" and coords and coords[0]:
+            return coords[0][0]
+        return []
+
     for feat in bag3d["features"]:
         props = feat.get("properties") or {}
         geom = feat.get("geometry")
         if not geom:
             continue
-        coords = geom["coordinates"]
-        while isinstance(coords[0], list):
-            coords = coords[0]
-        lon, lat = coords[0], coords[1]
-        x, y = wgs84_to_rd(lon, lat)
-        col = int((x - x_min) / 50.0)
-        row = int((y_max - y) / 50.0)
+        ring = outer_ring(geom)
+        if not ring:
+            continue
+
+        xs, ys = [], []
+        lon_sum, lat_sum = 0.0, 0.0
+        for pt in ring:
+            plon, plat = pt[0], pt[1]
+            lon_sum += plon
+            lat_sum += plat
+            px, py = wgs84_to_rd(plon, plat)
+            xs.append(px)
+            ys.append(py)
+
+        c_lon = lon_sum / len(ring)
+        c_lat = lat_sum / len(ring)
         h_max = props.get("b3_h_max")
         h_gnd = props.get("b3_h_maaiveld")
         h_agl = float(h_max - h_gnd) if (h_max is not None and h_gnd is not None) else 8.0
         h_agl = max(0.0, min(h_agl, 120.0))
 
-        if 0 <= row < rows and 0 <= col < cols:
-            building_counts[row, col] += 1
-            if h_agl > max_obs[row, col]:
-                max_obs[row, col] = h_agl
+        c0 = max(0, min(cols - 1, int((min(xs) - x_min) / 50.0)))
+        c1 = max(0, min(cols - 1, int((max(xs) - x_min) / 50.0)))
+        r0 = max(0, min(rows - 1, int((y_max - max(ys)) / 50.0)))
+        r1 = max(0, min(rows - 1, int((y_max - min(ys)) / 50.0)))
+        if min(xs) <= x_max and max(xs) >= x_min and min(ys) <= y_max and max(ys) >= y_min:
+            for rr in range(r0, r1 + 1):
+                for cc in range(c0, c1 + 1):
+                    building_counts[rr, cc] += 1
+                    if h_agl > max_obs[rr, cc]:
+                        max_obs[rr, cc] = h_agl
 
         pid = props.get("identificatie")
         if pid and h_agl >= 22.0:
@@ -136,8 +160,8 @@ def build_grid_and_buildings() -> None:
             if prev is None or h_agl > prev["height_m"]:
                 tall_map[pid] = {
                     "id": pid,
-                    "lon": round(lon, 6),
-                    "lat": round(lat, 6),
+                    "lon": round(c_lon, 6),
+                    "lat": round(c_lat, 6),
                     "height_m": round(h_agl, 1),
                     "ground_m": round(float(h_gnd or 35.0), 1),
                 }
@@ -197,6 +221,11 @@ def build_grid_and_buildings() -> None:
             })
         elif amenity == "university":
             mark_cells(clon, clat, 120.0, 5.5, "max")
+        elif tags.get("highway") in ("motorway", "trunk", "primary", "secondary") and el["type"] == "way":
+            road_risk = 7.2 if tags.get("highway") in ("motorway", "trunk") else 5.8
+            pts = [nodes[nid] for nid in el["nodes"] if nid in nodes]
+            for plon, plat in pts:
+                mark_cells(plon, plat, 35.0, road_risk, "max")
         elif leisure == "park" and el["type"] == "way":
             pts = [nodes[nid] for nid in el["nodes"] if nid in nodes]
             for plon, plat in pts[::2]:

@@ -38,11 +38,26 @@ const HUBS = {
 const HELIPAD = { lon: 6.8892, lat: 52.2152, radiusM: 210, maxAltM: 150 };
 const EVENT_NFZ = { lon: 6.8850, lat: 52.2225, radiusM: 220, maxAltM: 140 };
 const ALT_LAYERS = [40, 60, 80, 100, 120];
-const TILESET_GROUND_OFFSET_M = -78.0;
+// RDNAPTRANS geoid separation in Enschede: Ellipsoid height = NAP + 43.4 m (matches 3DBAG 3D Tiles natively)
+const GEOID_OFFSET_M = 43.4;
 
 const DRONES = {
-  avy_aera: { name: "Avy Aera VTOL", maxWind: 12.5, speed: 20.0 },
-  rigitech_eiger: { name: "RigiTech Eiger", maxWind: 15.0, speed: 24.0 },
+  avy_aera: {
+    name: "Avy Aera VTOL",
+    maxWind: 12.5,
+    speed: 20.0,
+    batteryWh: 260.0,
+    hoverWatts: 520.0,
+    cruiseWatts: 185.0,
+  },
+  rigitech_eiger: {
+    name: "RigiTech Eiger",
+    maxWind: 15.0,
+    speed: 24.0,
+    batteryWh: 340.0,
+    hoverWatts: 620.0,
+    cruiseWatts: 220.0,
+  },
 };
 
 Cesium.Ion.defaultAccessToken = "";
@@ -65,7 +80,7 @@ viewer.scene.fog.enabled = true;
 
 function flyOverview() {
   viewer.camera.flyTo({
-    destination: Cesium.Cartesian3.fromDegrees(6.8714, 52.1995, 2950.0),
+    destination: Cesium.Cartesian3.fromDegrees(6.8714, 52.1995, 3050.0),
     orientation: { heading: 0.0, pitch: Cesium.Math.toRadians(-38.0), roll: 0.0 },
     duration: 1.0,
   });
@@ -73,7 +88,7 @@ function flyOverview() {
 
 function flyCorridorTilt() {
   viewer.camera.flyTo({
-    destination: Cesium.Cartesian3.fromDegrees(6.8420, 52.2450, 520.0),
+    destination: Cesium.Cartesian3.fromDegrees(6.8420, 52.2450, 580.0),
     orientation: {
       heading: Cesium.Math.toRadians(126.0),
       pitch: Cesium.Math.toRadians(-16.0),
@@ -92,6 +107,7 @@ const state = {
   roadBaseline: null,
   customNfzs: [],
   placingNfz: false,
+  activeBasemap: "voyager",
   weather: { w10: 5.0, w80: 7.5, w120: 9.0, dir80: 255, gusts: 9.8, precip: 0.0, source: "loading" },
   lastRouteGeoJSON: null,
   currentRoute: null,
@@ -100,11 +116,11 @@ const state = {
   animLastTs: 0,
   animHandle: null,
   cameraMode: "overview",
-  effSpeedMs: 20.0,
 };
 
 const layerGroups = {
-  riskEntity: null,
+  riskImageryLayer: null,
+  hubEntities: [],
   wakeEntities: [],
   schoolEntities: [],
   customNfzEntities: [],
@@ -120,18 +136,70 @@ const layerGroups = {
   tileset: null,
 };
 
+function sampleGroundNap(lon, lat) {
+  if (!state.grid) return 35.0;
+  const g = state.grid;
+  const b = g.wgs84_bounds;
+  const fx = Math.max(0, Math.min(g.cols - 1.001, ((lon - b.min_lon) / (b.max_lon - b.min_lon)) * (g.cols - 1)));
+  const fy = Math.max(0, Math.min(g.rows - 1.001, ((b.max_lat - lat) / (b.max_lat - b.min_lat)) * (g.rows - 1)));
+  const c0 = Math.floor(fx), r0 = Math.floor(fy);
+  const tx = fx - c0, ty = fy - r0;
+  const v00 = g.ground_m[r0 * g.cols + c0];
+  const v10 = g.ground_m[r0 * g.cols + c0 + 1];
+  const v01 = g.ground_m[(r0 + 1) * g.cols + c0];
+  const v11 = g.ground_m[(r0 + 1) * g.cols + c0 + 1];
+  return (v00 * (1 - tx) + v10 * tx) * (1 - ty) + (v01 * (1 - tx) + v11 * tx) * ty;
+}
+
+function sampleObstacleAgl(lon, lat) {
+  if (!state.grid) return 10.0;
+  const [r, c] = lonLatToCell(lon, lat);
+  return state.grid.max_obs_m[r * state.grid.cols + c];
+}
+
+function createAHNTerrainProvider() {
+  const width = 32;
+  const height = 32;
+  const tilingScheme = new Cesium.GeographicTilingScheme();
+  return new Cesium.CustomHeightmapTerrainProvider({
+    width,
+    height,
+    tilingScheme,
+    callback(x, y, level) {
+      const rect = tilingScheme.tileXYToRectangle(x, y, level);
+      const heights = new Float32Array(width * height);
+      for (let r = 0; r < height; r++) {
+        const latRad = rect.north - (r / (height - 1)) * (rect.north - rect.south);
+        const lat = Cesium.Math.toDegrees(latRad);
+        for (let c = 0; c < width; c++) {
+          const lonRad = rect.west + (c / (width - 1)) * (rect.east - rect.west);
+          const lon = Cesium.Math.toDegrees(lonRad);
+          heights[r * width + c] = sampleGroundNap(lon, lat) + GEOID_OFFSET_M;
+        }
+      }
+      return heights;
+    },
+  });
+}
+
 function switchBasemap(key) {
   if (!BASEMAPS[key]) return;
-  viewer.imageryLayers.removeAll();
+  state.activeBasemap = key;
+  const riskShow = layerGroups.riskImageryLayer ? layerGroups.riskImageryLayer.show : true;
+  const riskProvider = layerGroups.riskImageryLayer ? layerGroups.riskImageryLayer.imageryProvider : null;
+
+  viewer.imageryLayers.removeAll(false);
   viewer.imageryLayers.addImageryProvider(BASEMAPS[key]());
+
+  if (riskProvider) {
+    layerGroups.riskImageryLayer = viewer.imageryLayers.addImageryProvider(riskProvider);
+    layerGroups.riskImageryLayer.show = riskShow;
+    layerGroups.riskImageryLayer.alpha = key === "aerial" ? 0.55 : 0.78;
+  }
+
   document.querySelectorAll(".basemap-btn").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.map === key);
   });
-  // Soften risk heatmap opacity slightly on aerial photography
-  if (layerGroups.riskEntity) {
-    layerGroups.riskEntity.rectangle.material.color =
-      key === "aerial" ? Cesium.Color.WHITE.withAlpha(0.75) : Cesium.Color.WHITE;
-  }
 }
 
 function haversineM(lon1, lat1, lon2, lat2) {
@@ -168,10 +236,14 @@ function lonLatToCell(lon, lat) {
 }
 
 function addStaticHubs() {
+  layerGroups.hubEntities.forEach((e) => viewer.entities.remove(e));
+  layerGroups.hubEntities = [];
+
   Object.values(HUBS).forEach((hub, i) => {
-    viewer.entities.add({
+    const gEllip = sampleGroundNap(hub.lon, hub.lat) + GEOID_OFFSET_M;
+    const ent = viewer.entities.add({
       name: hub.name,
-      position: Cesium.Cartesian3.fromDegrees(hub.lon, hub.lat, hub.alt + 4),
+      position: Cesium.Cartesian3.fromDegrees(hub.lon, hub.lat, gEllip + 2.0),
       billboard: {
         image: hub.icon,
         width: 36,
@@ -182,7 +254,7 @@ function addStaticHubs() {
       ellipse: {
         semiMajorAxis: 34,
         semiMinorAxis: 34,
-        height: 1.0,
+        height: gEllip + 0.8,
         material: (i === 0 ? Cesium.Color.DODGERBLUE : Cesium.Color.LIMEGREEN).withAlpha(0.25),
         outline: true,
         outlineColor: i === 0 ? Cesium.Color.DODGERBLUE : Cesium.Color.LIMEGREEN,
@@ -197,11 +269,15 @@ function addStaticHubs() {
         disableDepthTestDistance: Number.POSITIVE_INFINITY,
       },
     });
+    layerGroups.hubEntities.push(ent);
   });
 
+  if (layerGroups.helipadEntity) viewer.entities.remove(layerGroups.helipadEntity);
+  const heliG = sampleGroundNap(HELIPAD.lon, HELIPAD.lat) + GEOID_OFFSET_M;
   layerGroups.helipadEntity = viewer.entities.add({
     name: "MST Trauma Helipad Exclusion (210 m)",
-    position: Cesium.Cartesian3.fromDegrees(HELIPAD.lon, HELIPAD.lat, HELIPAD.maxAltM * 0.5),
+    show: document.getElementById("toggle-helipad").checked,
+    position: Cesium.Cartesian3.fromDegrees(HELIPAD.lon, HELIPAD.lat, heliG + HELIPAD.maxAltM * 0.5),
     cylinder: {
       length: HELIPAD.maxAltM,
       topRadius: HELIPAD.radiusM,
@@ -212,10 +288,12 @@ function addStaticHubs() {
     },
   });
 
+  if (layerGroups.eventNfzEntity) viewer.entities.remove(layerGroups.eventNfzEntity);
+  const evG = sampleGroundNap(EVENT_NFZ.lon, EVENT_NFZ.lat) + GEOID_OFFSET_M;
   layerGroups.eventNfzEntity = viewer.entities.add({
     name: "Temporary Event No-Fly Zone (Stationsplein)",
-    position: Cesium.Cartesian3.fromDegrees(EVENT_NFZ.lon, EVENT_NFZ.lat, EVENT_NFZ.maxAltM * 0.5),
-    show: false,
+    position: Cesium.Cartesian3.fromDegrees(EVENT_NFZ.lon, EVENT_NFZ.lat, evG + EVENT_NFZ.maxAltM * 0.5),
+    show: document.getElementById("toggle-event-nfz").checked,
     cylinder: {
       length: EVENT_NFZ.maxAltM,
       topRadius: EVENT_NFZ.radiusM,
@@ -248,13 +326,13 @@ function buildSmoothRiskHeatmap() {
         red = Math.round(234 + t * 15);
         grn = Math.round(179 - t * 64);
         blu = 8;
-        alp = 90;
+        alp = 95;
       } else {
         const t = Math.min(1, (val - 5.5) / 4.5);
         red = 239;
         grn = Math.round(68 - t * 40);
         blu = 68;
-        alp = Math.round(115 + t * 45);
+        alp = Math.round(120 + t * 50);
       }
       imgData.data[p] = red;
       imgData.data[p + 1] = grn;
@@ -272,18 +350,19 @@ function buildSmoothRiskHeatmap() {
   sctx.drawImage(rawCanvas, 0, 0, smoothCanvas.width, smoothCanvas.height);
 
   const b = g.wgs84_bounds;
-  layerGroups.riskEntity = viewer.entities.add({
-    name: "SORA Ground-Risk Surface (50 m)",
-    show: document.getElementById("toggle-risk-grid").checked,
-    rectangle: {
-      coordinates: Cesium.Rectangle.fromDegrees(b.min_lon, b.min_lat, b.max_lon, b.max_lat),
-      material: new Cesium.ImageMaterialProperty({
-        image: smoothCanvas,
-        transparent: true,
-      }),
-      height: 0.6,
-    },
+  const provider = new Cesium.SingleTileImageryProvider({
+    url: smoothCanvas.toDataURL("image/png"),
+    rectangle: Cesium.Rectangle.fromDegrees(b.min_lon, b.min_lat, b.max_lon, b.max_lat),
+    tileWidth: smoothCanvas.width,
+    tileHeight: smoothCanvas.height,
   });
+
+  if (layerGroups.riskImageryLayer) {
+    viewer.imageryLayers.remove(layerGroups.riskImageryLayer, true);
+  }
+  layerGroups.riskImageryLayer = viewer.imageryLayers.addImageryProvider(provider);
+  layerGroups.riskImageryLayer.show = document.getElementById("toggle-risk-grid").checked;
+  layerGroups.riskImageryLayer.alpha = state.activeBasemap === "aerial" ? 0.55 : 0.78;
 }
 
 function buildSensitiveMarkers() {
@@ -291,9 +370,10 @@ function buildSensitiveMarkers() {
   try {
     state.sensitiveZones.forEach((z) => {
       const iconPath = z.category === "hospital" ? "assets/hospital.svg" : "assets/school.svg";
+      const gEllip = sampleGroundNap(z.lon, z.lat) + GEOID_OFFSET_M;
       const ent = viewer.entities.add({
         name: `${z.name} (${z.category})`,
-        position: Cesium.Cartesian3.fromDegrees(z.lon, z.lat, 24),
+        position: Cesium.Cartesian3.fromDegrees(z.lon, z.lat, gEllip + 18),
         show: false,
         billboard: {
           image: iconPath,
@@ -320,7 +400,9 @@ function buildSensitiveMarkers() {
 
 function buildRoadBaseline() {
   if (!state.roadBaseline) return;
-  const coords = state.roadBaseline.coordinates.flatMap(([lon, lat]) => [lon, lat, 2.0]);
+  const coords = state.roadBaseline.coordinates.flatMap(([lon, lat]) => [
+    lon, lat, sampleGroundNap(lon, lat) + GEOID_OFFSET_M + 1.8,
+  ]);
   layerGroups.roadEntity = viewer.entities.add({
     name: `Ground Ambulance Route (${state.roadBaseline.distance_km} km)`,
     polyline: {
@@ -339,35 +421,50 @@ function getActiveWind() {
   const gusts = override ? parseFloat(document.getElementById("gust-slider").value) : state.weather.gusts;
   const dir80 = override ? parseFloat(document.getElementById("dir-slider").value) : state.weather.dir80;
   const w80 = override ? Math.max(2.0, gusts * 0.72) : state.weather.w80;
-  return { gusts, dir80, w80, override };
+  const w10 = override ? w80 * 0.68 : state.weather.w10;
+  const w120 = override ? w80 * 1.15 : state.weather.w120;
+  return { gusts, dir80, w10, w80, w120, override };
 }
 
-function computeWakeZones(dir80) {
+function getWindAtAlt(agl, wind) {
+  if (agl <= 10) return wind.w10;
+  if (agl <= 80) return wind.w10 + ((agl - 10) / 70.0) * (wind.w80 - wind.w10);
+  return wind.w80 + ((Math.min(120, agl) - 80) / 40.0) * (wind.w120 - wind.w80);
+}
+
+function computeWakeZones(wind) {
   layerGroups.wakeEntities.forEach((e) => viewer.entities.remove(e));
   layerGroups.wakeEntities = [];
 
-  const downwindRad = ((dir80 + 180) % 360) * (Math.PI / 180);
+  // Physically, hazardous mechanical wakes do not form in calm winds (< 3.5 m/s)
+  if (wind.w80 < 3.5) {
+    return [];
+  }
+
+  const downwindRad = ((wind.dir80 + 180) % 360) * (Math.PI / 180);
   const showWakes = document.getElementById("toggle-wakes").checked;
+  const windScale = Math.min(1.4, wind.w80 / 8.0);
   const wakeBoxes = [];
 
   viewer.entities.suspendEvents();
   try {
     state.tallBuildings.slice(0, 35).forEach((b) => {
-      const wakeLenM = Math.min(180, b.height_m * 2.5);
+      const wakeLenM = Math.min(200, b.height_m * 2.4 * windScale);
       const dx = Math.sin(downwindRad) * (wakeLenM * 0.55);
       const dy = Math.cos(downwindRad) * (wakeLenM * 0.55);
       const wLon = b.lon + dx / (111320 * Math.cos((b.lat * Math.PI) / 180));
       const wLat = b.lat + dy / 110540;
       const topAlt = b.height_m + 18;
+      const baseEllip = b.ground_m + GEOID_OFFSET_M;
 
       wakeBoxes.push({ lon: wLon, lat: wLat, radiusM: wakeLenM * 0.45, maxAltM: topAlt });
 
       const ent = viewer.entities.add({
         name: `Downwind Wake Zone (${b.height_m} m tower)`,
         show: showWakes,
-        position: Cesium.Cartesian3.fromDegrees(wLon, wLat, topAlt * 0.5),
+        position: Cesium.Cartesian3.fromDegrees(wLon, wLat, baseEllip + topAlt * 0.5),
         orientation: Cesium.Transforms.headingPitchRollQuaternion(
-          Cesium.Cartesian3.fromDegrees(wLon, wLat, 0),
+          Cesium.Cartesian3.fromDegrees(wLon, wLat, baseEllip),
           new Cesium.HeadingPitchRoll(downwindRad, 0, 0)
         ),
         box: {
@@ -419,6 +516,101 @@ class MinHeap {
   get size() { return this.a.length; }
 }
 
+function isPointClear(lon, lat, agl, origin, dest, wakeBoxes, helipadOn, eventNfzOn) {
+  const nearOrigin = haversineM(lon, lat, origin.lon, origin.lat) < 115;
+  const nearDest = haversineM(lon, lat, dest.lon, dest.lat) < 115;
+  if (!nearOrigin && !nearDest) {
+    if (agl < sampleObstacleAgl(lon, lat) + 15.0) return false;
+    if (helipadOn && haversineM(lon, lat, HELIPAD.lon, HELIPAD.lat) < HELIPAD.radiusM && agl <= HELIPAD.maxAltM) {
+      return false;
+    }
+  }
+  if (eventNfzOn && haversineM(lon, lat, EVENT_NFZ.lon, EVENT_NFZ.lat) < EVENT_NFZ.radiusM && agl <= EVENT_NFZ.maxAltM) {
+    return false;
+  }
+  for (let i = 0; i < state.customNfzs.length; i++) {
+    const z = state.customNfzs[i];
+    if (!nearOrigin && !nearDest && haversineM(lon, lat, z.lon, z.lat) < z.radiusM && agl <= z.maxAltM) return false;
+  }
+  if (wakeBoxes) {
+    for (let i = 0; i < wakeBoxes.length; i++) {
+      const wb = wakeBoxes[i];
+      if (agl <= wb.maxAltM && haversineM(lon, lat, wb.lon, wb.lat) < wb.radiusM) return false;
+    }
+  }
+  return true;
+}
+
+// 3D Line-of-Sight path smoothing (eliminates 45-degree grid zig-zags while preserving risk avoidance)
+function smoothAndResamplePath(rawPts, origin, dest, wakeBoxes, helipadOn, eventNfzOn, riskWeight) {
+  if (rawPts.length <= 2) return rawPts;
+
+  const anchor = [rawPts[0]];
+  let i = 0;
+  while (i < rawPts.length - 1) {
+    let bestJ = i + 1;
+    // Allow longer straight chords when riskWeight is low, shorter tighter chords when riskWeight is high
+    const maxLookahead = riskWeight > 0.4 ? 10 : 28;
+    for (let j = Math.min(rawPts.length - 1, i + maxLookahead); j > i + 1; j--) {
+      const a = rawPts[i], b = rawPts[j];
+      const segM = haversineM(a.lon, a.lat, b.lon, b.lat);
+      const steps = Math.max(2, Math.ceil(segM / 25.0));
+      let clear = true;
+      for (let s = 1; s < steps; s++) {
+        const t = s / steps;
+        const slon = a.lon + (b.lon - a.lon) * t;
+        const slat = a.lat + (b.lat - a.lat) * t;
+        const sagl = a.agl + (b.agl - a.agl) * t;
+        if (!isPointClear(slon, slat, sagl, origin, dest, wakeBoxes, helipadOn, eventNfzOn)) {
+          clear = false;
+          break;
+        }
+        // Prevent shortcutting across high-risk cells when SORA weighting is active
+        if (riskWeight > 0.35) {
+          const [rr, cc] = lonLatToCell(slon, slat);
+          if (state.grid.risk[rr * state.grid.cols + cc] >= 6.0 && a.risk < 5.0 && b.risk < 5.0) {
+            clear = false;
+            break;
+          }
+        }
+      }
+      if (clear) {
+        bestJ = j;
+        break;
+      }
+    }
+    anchor.push(rawPts[bestJ]);
+    i = bestJ;
+  }
+
+  // Resample along smoothed legs at ~65m intervals for accurate terrain-following & elevation profile
+  const resampled = [];
+  for (let k = 0; k < anchor.length - 1; k++) {
+    const a = anchor[k], b = anchor[k + 1];
+    const segM = haversineM(a.lon, a.lat, b.lon, b.lat);
+    const n = Math.max(1, Math.ceil(segM / 65.0));
+    for (let s = 0; s < n; s++) {
+      const t = s / n;
+      const lon = a.lon + (b.lon - a.lon) * t;
+      const lat = a.lat + (b.lat - a.lat) * t;
+      const agl = a.agl + (b.agl - a.agl) * t;
+      const groundM = sampleGroundNap(lon, lat);
+      const obsM = sampleObstacleAgl(lon, lat);
+      const [rr, cc] = lonLatToCell(lon, lat);
+      resampled.push({
+        lon, lat, agl, groundM, obsM,
+        ellipAlt: groundM + GEOID_OFFSET_M + agl,
+        mslAlt: groundM + agl,
+        clearance: agl - obsM,
+        risk: state.grid.risk[rr * state.grid.cols + cc],
+      });
+    }
+  }
+  const last = anchor[anchor.length - 1];
+  resampled.push(last);
+  return resampled;
+}
+
 function solve3DCorridor(wakeBoxes, riskWeightOverride = null, windOverride = null) {
   if (!state.grid) return null;
   const g = state.grid;
@@ -449,8 +641,8 @@ function solve3DCorridor(wakeBoxes, riskWeightOverride = null, windOverride = nu
   const goalIdx = idxOf(er, ec, eLayer);
 
   const windFromRad = (wind.dir80 * Math.PI) / 180;
-  const windVecX = -Math.sin(windFromRad) * wind.w80;
-  const windVecY = -Math.cos(windFromRad) * wind.w80;
+  const windDirVecX = -Math.sin(windFromRad);
+  const windDirVecY = -Math.cos(windFromRad);
 
   function isBlocked(r, c, l) {
     const alt = ALT_LAYERS[l];
@@ -518,10 +710,12 @@ function solve3DCorridor(wakeBoxes, riskWeightOverride = null, windOverride = nu
       const cellRisk = g.risk[nr * cols + nc];
       const wakePen = wakePenalty(nr, nc, nl);
 
+      // Multi-altitude wind interpolation per layer
+      const layerWind = getWindAtAlt(ALT_LAYERS[nl], wind);
       const moveX = dirs[d][1];
       const moveY = -dirs[d][0];
       const norm = Math.hypot(moveX, moveY) || 1;
-      const tailwind = (moveX / norm) * windVecX + (moveY / norm) * windVecY;
+      const tailwind = (moveX / norm) * windDirVecX * layerWind + (moveY / norm) * windDirVecY * layerWind;
       const windCost = Math.max(0, -tailwind * 2.2);
 
       const distFactor = (1.15 - riskWeight * 0.7) * stepDist;
@@ -552,9 +746,10 @@ function solve3DCorridor(wakeBoxes, riskWeightOverride = null, windOverride = nu
     const agl = ALT_LAYERS[l];
     rawPts.push({
       lon, lat, agl,
-      mslAlt: ground + agl,
       groundM: ground,
       obsM: obs,
+      ellipAlt: ground + GEOID_OFFSET_M + agl,
+      mslAlt: ground + agl,
       clearance: agl - obs,
       risk: g.risk[r * cols + c],
     });
@@ -562,12 +757,14 @@ function solve3DCorridor(wakeBoxes, riskWeightOverride = null, windOverride = nu
   }
   rawPts.reverse();
 
-  const gStart = g.ground_m[sr * cols + sc];
-  const gEnd = g.ground_m[er * cols + ec];
+  const smoothedRaw = smoothAndResamplePath(rawPts, origin, dest, wakeBoxes, helipadOn, eventNfzOn, riskWeight);
+
+  const gStart = sampleGroundNap(origin.lon, origin.lat);
+  const gEnd = sampleGroundNap(dest.lon, dest.lat);
   const fullPts = [
-    { lon: origin.lon, lat: origin.lat, agl: origin.alt, mslAlt: gStart + origin.alt, groundM: gStart, obsM: origin.alt - 5, clearance: 15, risk: 2 },
-    ...rawPts,
-    { lon: dest.lon, lat: dest.lat, agl: dest.alt, mslAlt: gEnd + dest.alt, groundM: gEnd, obsM: dest.alt - 5, clearance: 15, risk: 3 },
+    { lon: origin.lon, lat: origin.lat, agl: 1.5, groundM: gStart, obsM: 1, ellipAlt: gStart + GEOID_OFFSET_M + 1.5, mslAlt: gStart + 1.5, clearance: 15, risk: 2 },
+    ...smoothedRaw,
+    { lon: dest.lon, lat: dest.lat, agl: 1.5, groundM: gEnd, obsM: 1, ellipAlt: gEnd + GEOID_OFFSET_M + 1.5, mslAlt: gEnd + 1.5, clearance: 15, risk: 3 },
   ];
 
   let distM = 0;
@@ -576,33 +773,70 @@ function solve3DCorridor(wakeBoxes, riskWeightOverride = null, windOverride = nu
   let altSum = 0;
   for (let i = 1; i < fullPts.length; i++) {
     const a = fullPts[i - 1], b = fullPts[i];
-    distM += Math.hypot(haversineM(a.lon, a.lat, b.lon, b.lat), b.agl - a.agl);
+    distM += Math.hypot(haversineM(a.lon, a.lat, b.lon, b.lat), b.mslAlt - a.mslAlt);
   }
-  rawPts.forEach((p) => {
+  smoothedRaw.forEach((p) => {
     if (p.clearance < minClear) minClear = p.clearance;
-    if (p.risk >= 6.5) highRiskCount += 1;
+    if (p.risk >= 6.0) highRiskCount += 1;
     altSum += p.agl;
   });
 
   return {
     points: fullPts,
     distKm: distM / 1000.0,
-    avgAlt: altSum / Math.max(1, rawPts.length),
+    avgAlt: altSum / Math.max(1, smoothedRaw.length),
     minClearance: Math.max(0, minClear),
-    highRiskPct: (highRiskCount / Math.max(1, rawPts.length)) * 100.0,
+    highRiskPct: (highRiskCount / Math.max(1, smoothedRaw.length)) * 100.0,
     wakesAvoided: wakeBoxes.length,
   };
+}
+
+function computeFlightPhysics(points, drone, wind) {
+  const windToRad = ((wind.dir80 + 180) % 360) * (Math.PI / 180);
+  const cumTimeSec = [0];
+  const cumBatteryUsedWh = [0];
+  const segSpeeds = [];
+
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1], b = points[i];
+    const horizM = haversineM(a.lon, a.lat, b.lon, b.lat);
+    const dAlt = b.mslAlt - a.mslAlt;
+    const hdgRad = (bearingDeg(a.lon, a.lat, b.lon, b.lat) * Math.PI) / 180;
+    const midAgl = (a.agl + b.agl) * 0.5;
+    const localWind = getWindAtAlt(midAgl, wind);
+    const tailwind = localWind * Math.cos(windToRad - hdgRad);
+    const groundSpeed = Math.max(7.0, drone.speed + tailwind * 0.7);
+    segSpeeds.push(groundSpeed);
+
+    const cruiseSec = horizM / groundSpeed;
+    const vertSec = dAlt > 0 ? dAlt / 3.5 : Math.abs(dAlt) / 2.5;
+    const dtSec = Math.max(0.5, cruiseSec + vertSec * 0.65);
+
+    // VTOL hover-climb uses ~2.8x cruise power; headwind increases cruise power drag
+    const windPenaltyRatio = Math.pow(drone.speed / groundSpeed, 1.3);
+    const energyWh = (drone.cruiseWatts * windPenaltyRatio * (cruiseSec / 3600)) + (drone.hoverWatts * (vertSec / 3600));
+
+    cumTimeSec.push(cumTimeSec[cumTimeSec.length - 1] + dtSec);
+    cumBatteryUsedWh.push(cumBatteryUsedWh[cumBatteryUsedWh.length - 1] + energyWh);
+  }
+
+  const totalSec = Math.round(cumTimeSec[cumTimeSec.length - 1]);
+  const totalWh = cumBatteryUsedWh[cumBatteryUsedWh.length - 1];
+  const avgGroundSpeed = segSpeeds.length ? segSpeeds.reduce((s, v) => s + v, 0) / segSpeeds.length : drone.speed;
+  const avgWindDelta = avgGroundSpeed - drone.speed;
+
+  return { cumTimeSec, cumBatteryUsedWh, totalSec, totalWh, avgGroundSpeed, avgWindDelta };
 }
 
 function drawElevationProfile(points, progress = null) {
   const svg = document.getElementById("profile-chart");
   if (!svg || !points || points.length < 2) return;
   const W = 260, H = 96, padX = 6, padY = 8;
-  const maxAlt = 140;
+  const minG = Math.min(...points.map((p) => p.groundM)) - 2;
+  const maxY = Math.max(135, ...points.map((p) => p.mslAlt - minG + 12));
 
   const toX = (i) => padX + (i / (points.length - 1)) * (W - 2 * padX);
-  const toY = (v) => H - padY - (Math.max(0, Math.min(maxAlt, v)) / maxAlt) * (H - 2 * padY);
-  const minG = Math.min(...points.map((p) => p.groundM));
+  const toY = (v) => H - padY - (Math.max(0, Math.min(maxY, v)) / maxY) * (H - 2 * padY);
 
   let gndArea = `M ${toX(0)} ${H - padY}`;
   let obsPath = "";
@@ -628,7 +862,7 @@ function drawElevationProfile(points, progress = null) {
   }
 
   svg.innerHTML = `
-    <path d="${gndArea}" fill="#cbd5e1" opacity="0.8"/>
+    <path d="${gndArea}" fill="#cbd5e1" opacity="0.85"/>
     <path d="${obsPath}" fill="none" stroke="#f97316" stroke-width="1.4"/>
     <path d="${fltPath}" fill="none" stroke="#0284c7" stroke-width="2.2"/>
     ${markerHtml}
@@ -637,7 +871,7 @@ function drawElevationProfile(points, progress = null) {
 
 function updateUIAndRender() {
   const wind = getActiveWind();
-  const wakeBoxes = computeWakeZones(wind.dir80);
+  const wakeBoxes = computeWakeZones(wind);
   const droneKey = document.getElementById("drone-select").value;
   const drone = DRONES[droneKey];
   const weatherHold = wind.gusts > drone.maxWind;
@@ -646,7 +880,7 @@ function updateUIAndRender() {
   const banner = document.getElementById("weather-banner");
   const modeTag = wind.override ? "SIMULATED WIND" : `Open-Meteo (${state.weather.source})`;
   banner.textContent =
-    `${modeTag}: 10m ${state.weather.w10} m/s | 80m ${wind.w80.toFixed(1)} m/s (${wind.dir80} deg) | Gusts ${wind.gusts.toFixed(1)} m/s | Precip ${state.weather.precip} mm`;
+    `${modeTag}: 10m ${wind.w10.toFixed(1)} m/s | 80m ${wind.w80.toFixed(1)} m/s (${wind.dir80} deg) | Gusts ${wind.gusts.toFixed(1)} m/s | Precip ${state.weather.precip} mm`;
 
   if (weatherHold) {
     badge.textContent = "WEATHER HOLD";
@@ -656,9 +890,9 @@ function updateUIAndRender() {
     badge.className = "badge cleared";
   }
 
-  document.getElementById("w-120").textContent = `${state.weather.w120} m/s (${wind.dir80} deg)`;
+  document.getElementById("w-120").textContent = `${wind.w120.toFixed(1)} m/s (${wind.dir80} deg)`;
   document.getElementById("w-80").textContent = `${wind.w80.toFixed(1)} m/s (${wind.dir80} deg)`;
-  document.getElementById("w-10").textContent = `${state.weather.w10} m/s`;
+  document.getElementById("w-10").textContent = `${wind.w10.toFixed(1)} m/s`;
   document.getElementById("w-gust").textContent = `${wind.gusts.toFixed(1)} / ${drone.maxWind} m/s`;
 
   const route = solve3DCorridor(wakeBoxes, null, wind);
@@ -690,7 +924,7 @@ function updateUIAndRender() {
   }
 
   if (naiveRoute) {
-    const naivePos = naiveRoute.points.flatMap((p) => [p.lon, p.lat, p.agl]);
+    const naivePos = naiveRoute.points.flatMap((p) => [p.lon, p.lat, p.ellipAlt]);
     layerGroups.compareEntity = viewer.entities.add({
       name: "Unoptimized Shortest Baseline",
       show: document.getElementById("toggle-compare").checked,
@@ -705,15 +939,11 @@ function updateUIAndRender() {
     });
   }
 
-  const dir = document.getElementById("direction-select").value;
-  const bearingRad = dir === "ut_to_mst" ? Math.atan2(0.0388, -0.0228) : Math.atan2(-0.0388, 0.0228);
-  const windToRad = ((wind.dir80 + 180) % 360) * (Math.PI / 180);
-  const tailwindMs = wind.w80 * Math.cos(windToRad - bearingRad);
-  const effSpeed = Math.max(8.0, drone.speed + tailwindMs * 0.65);
-  state.effSpeedMs = effSpeed;
-  const flightSec = Math.round((route.distKm * 1000) / effSpeed) + 35;
+  const physics = computeFlightPhysics(route.points, drone, wind);
+  route.physics = physics;
+  const flightSec = physics.totalSec;
 
-  const posFlat = route.points.flatMap((p) => [p.lon, p.lat, p.agl]);
+  const posFlat = route.points.flatMap((p) => [p.lon, p.lat, p.ellipAlt]);
   const positions = Cesium.Cartesian3.fromDegreesArrayHeights(posFlat);
 
   layerGroups.routeEntity = viewer.entities.add({
@@ -731,8 +961,8 @@ function updateUIAndRender() {
     name: "Corridor Ground Projection Curtain",
     wall: {
       positions,
-      maximumHeights: route.points.map((p) => p.agl),
-      minimumHeights: route.points.map(() => 0.8),
+      maximumHeights: route.points.map((p) => p.ellipAlt),
+      minimumHeights: route.points.map((p) => p.groundM + GEOID_OFFSET_M + 0.5),
       material: (weatherHold ? Cesium.Color.RED : Cesium.Color.DEEPSKYBLUE).withAlpha(0.14),
     },
   });
@@ -746,6 +976,7 @@ function updateUIAndRender() {
         status: weatherHold ? "WEATHER_HOLD" : "FLIGHT_CLEARED",
         distance_km: Number(route.distKm.toFixed(2)),
         flight_seconds: flightSec,
+        energy_wh: Number(physics.totalWh.toFixed(1)),
         avg_altitude_agl_m: Number(route.avgAlt.toFixed(1)),
         min_clearance_m: Number(route.minClearance.toFixed(1)),
         high_risk_overflight_pct: Number(route.highRiskPct.toFixed(1)),
@@ -773,8 +1004,9 @@ function updateUIAndRender() {
 
     const helipadNote = document.getElementById("toggle-helipad").checked ? "skirts the active MST helipad buffer, " : "";
     const eventNote = document.getElementById("toggle-event-nfz").checked ? "detours around the Stationsplein event zone, " : "";
+    const wakeNote = wakeBoxes.length === 0 ? "calm air (no building wakes active)" : `${wakeBoxes.length} scaled building wakes active`;
     explainEl.textContent =
-      `Cruises at ${route.avgAlt.toFixed(0)} m AGL (${route.minClearance.toFixed(1)} m above buildings/trees), ${helipadNote}${eventNote}and reduces high-risk school/center overflight by ${dropRisk.toFixed(1)}% compared to the naive shortest path.`;
+      `Smoothed 3D corridor averages ${route.avgAlt.toFixed(0)} m AGL (${route.minClearance.toFixed(1)} m above obstacles), ${helipadNote}${eventNote}accounts for ${wakeNote}, and cuts high-risk overflight by ${dropRisk.toFixed(1)}% vs. the naive path.`;
   }
 
   document.getElementById("m-dist").textContent = `${route.distKm.toFixed(2)} km`;
@@ -782,21 +1014,22 @@ function updateUIAndRender() {
   document.getElementById("m-clear").textContent = `${route.minClearance.toFixed(1)} m`;
   document.getElementById("m-highrisk").textContent = `${route.highRiskPct.toFixed(1)}%`;
   document.getElementById("m-risk-gain").textContent = dropRisk > 0 ? `-${dropRisk.toFixed(1)}% overflight` : "Optimal";
-  document.getElementById("m-wakes").textContent = `${route.wakesAvoided} active`;
-  const windSign = tailwindMs >= 0 ? "+" : "";
-  document.getElementById("m-wind-eff").textContent = `${windSign}${tailwindMs.toFixed(1)} m/s`;
+  document.getElementById("m-wakes").textContent = wakeBoxes.length === 0 ? "0 (calm air)" : `${wakeBoxes.length} active`;
+  const windSign = physics.avgWindDelta >= 0 ? "+" : "";
+  document.getElementById("m-wind-eff").textContent = `${windSign}${physics.avgWindDelta.toFixed(1)} m/s`;
   document.getElementById("m-sora").textContent =
     route.highRiskPct < 8 ? "LOW" : route.highRiskPct < 20 ? "MEDIUM" : "ELEVATED";
 
   drawElevationProfile(route.points, null);
 
-  // Spawn custom SVG Medical VTOL Drone billboard + ground shadow ring + tether
   const p0 = route.points[0];
   const p1 = route.points[1] || p0;
   const initHdg = bearingDeg(p0.lon, p0.lat, p1.lon, p1.lat);
+  const g0 = p0.groundM + GEOID_OFFSET_M;
+
   layerGroups.droneEntity = viewer.entities.add({
     name: `${drone.name} (Medical VTOL)`,
-    position: Cesium.Cartesian3.fromDegrees(p0.lon, p0.lat, p0.agl),
+    position: Cesium.Cartesian3.fromDegrees(p0.lon, p0.lat, p0.ellipAlt),
     billboard: {
       image: "assets/drone.svg",
       width: 54,
@@ -816,11 +1049,11 @@ function updateUIAndRender() {
   });
 
   layerGroups.droneShadowEntity = viewer.entities.add({
-    position: Cesium.Cartesian3.fromDegrees(p0.lon, p0.lat, 1.0),
+    position: Cesium.Cartesian3.fromDegrees(p0.lon, p0.lat, g0 + 0.6),
     ellipse: {
       semiMajorAxis: 20,
       semiMinorAxis: 20,
-      height: 1.0,
+      height: g0 + 0.6,
       material: Cesium.Color.DEEPSKYBLUE.withAlpha(0.28),
       outline: true,
       outlineColor: Cesium.Color.CYAN,
@@ -829,7 +1062,7 @@ function updateUIAndRender() {
 
   layerGroups.tetherEntity = viewer.entities.add({
     polyline: {
-      positions: Cesium.Cartesian3.fromDegreesArrayHeights([p0.lon, p0.lat, 1.0, p0.lon, p0.lat, p0.agl]),
+      positions: Cesium.Cartesian3.fromDegreesArrayHeights([p0.lon, p0.lat, g0 + 0.6, p0.lon, p0.lat, p0.ellipAlt]),
       width: 2,
       material: new Cesium.PolylineDashMaterialProperty({ color: Cesium.Color.CYAN, dashLength: 8 }),
     },
@@ -863,6 +1096,10 @@ function toggleFlightAnimation() {
   }
 
   const pts = state.currentRoute.points;
+  const physics = state.currentRoute.physics;
+  const drone = DRONES[document.getElementById("drone-select").value];
+  const wind = getActiveWind();
+  const windToRad = ((wind.dir80 + 180) % 360) * (Math.PI / 180);
   const simDurationMs = 18000;
 
   function step(now) {
@@ -886,19 +1123,25 @@ function toggleFlightAnimation() {
     const lon = a.lon + (b.lon - a.lon) * t;
     const lat = a.lat + (b.lat - a.lat) * t;
     const agl = a.agl + (b.agl - a.agl) * t;
+    const ellipAlt = a.ellipAlt + (b.ellipAlt - a.ellipAlt) * t;
+    const gEllip = (a.groundM + (b.groundM - a.groundM) * t) + GEOID_OFFSET_M;
     const hdg = bearingDeg(a.lon, a.lat, b.lon, b.lat);
 
-    layerGroups.droneEntity.position = Cesium.Cartesian3.fromDegrees(lon, lat, agl);
+    const localWind = getWindAtAlt(agl, wind);
+    const segSpeed = Math.max(7.0, drone.speed + localWind * Math.cos(windToRad - (hdg * Math.PI) / 180) * 0.7);
+    const whUsed = physics.cumBatteryUsedWh[i] + (physics.cumBatteryUsedWh[Math.min(i + 1, pts.length - 1)] - physics.cumBatteryUsedWh[i]) * t;
+    const batPct = Math.max(10, Math.round((1.0 - whUsed / drone.batteryWh) * 100));
+
+    layerGroups.droneEntity.position = Cesium.Cartesian3.fromDegrees(lon, lat, ellipAlt);
     layerGroups.droneEntity.billboard.rotation = -Cesium.Math.toRadians(hdg);
     layerGroups.droneEntity.label.text = `${Math.round(agl)} m AGL`;
-    layerGroups.droneShadowEntity.position = Cesium.Cartesian3.fromDegrees(lon, lat, 1.0);
+    layerGroups.droneShadowEntity.position = Cesium.Cartesian3.fromDegrees(lon, lat, gEllip + 0.6);
     layerGroups.tetherEntity.polyline.positions = Cesium.Cartesian3.fromDegreesArrayHeights([
-      lon, lat, 1.0, lon, lat, agl,
+      lon, lat, gEllip + 0.6, lon, lat, ellipAlt,
     ]);
 
-    const batPct = Math.max(68, Math.round(100 - state.animProgress * 22));
     document.getElementById("hud-alt").textContent = `${Math.round(agl)} m`;
-    document.getElementById("hud-spd").textContent = `${state.effSpeedMs.toFixed(1)} m/s`;
+    document.getElementById("hud-spd").textContent = `${segSpeed.toFixed(1)} m/s`;
     document.getElementById("hud-hdg").textContent = `${Math.round(hdg)} deg`;
     document.getElementById("hud-bat").textContent = `${batPct}%`;
     document.getElementById("flight-progress-text").textContent = `In Flight: ${Math.round(state.animProgress * 100)}%`;
@@ -909,20 +1152,22 @@ function toggleFlightAnimation() {
   state.animHandle = requestAnimationFrame(step);
 }
 
-// Click-on-map Custom No-Fly Zone handler
+// Click-on-map Custom No-Fly Zone handler (picks terrain ray cleanly)
 const mapClickHandler = new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
 mapClickHandler.setInputAction((movement) => {
   if (!state.placingNfz) return;
-  const cartesian = viewer.camera.pickEllipsoid(movement.position, viewer.scene.globe.ellipsoid);
+  const ray = viewer.camera.getPickRay(movement.position);
+  const cartesian = ray ? viewer.scene.globe.pick(ray, viewer.scene) : null;
   if (!cartesian) return;
   const carto = Cesium.Cartographic.fromCartesian(cartesian);
   const lon = Cesium.Math.toDegrees(carto.longitude);
   const lat = Cesium.Math.toDegrees(carto.latitude);
+  const gEllip = sampleGroundNap(lon, lat) + GEOID_OFFSET_M;
 
   state.customNfzs.push({ lon, lat, radiusM: 180, maxAltM: 140 });
   const ent = viewer.entities.add({
     name: `Custom No-Fly Zone #${state.customNfzs.length}`,
-    position: Cesium.Cartesian3.fromDegrees(lon, lat, 70),
+    position: Cesium.Cartesian3.fromDegrees(lon, lat, gEllip + 70),
     cylinder: {
       length: 140,
       topRadius: 180,
@@ -942,7 +1187,6 @@ mapClickHandler.setInputAction((movement) => {
   updateUIAndRender();
 }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
 
-// Quick Scenario Presets
 function applyPreset(name) {
   document.querySelectorAll(".preset-btn").forEach((b) => b.classList.remove("active"));
   if (name === "clear") {
@@ -1020,12 +1264,8 @@ async function loadLiveWeather() {
 
 async function loadStyled3DBAG() {
   try {
+    // With AHN CustomHeightmapTerrainProvider (NAP + 43.4m), 3DBAG sits flush on terrain natively
     const tileset = await Cesium.Cesium3DTileset.fromUrl(THREE_DBAG_TILESET);
-    const center = Cesium.Cartesian3.fromDegrees(6.8714, 52.2276, 0.0);
-    const normal = Cesium.Ellipsoid.WGS84.geodeticSurfaceNormal(center);
-    const offset = Cesium.Cartesian3.multiplyByScalar(normal, TILESET_GROUND_OFFSET_M, new Cesium.Cartesian3());
-    tileset.modelMatrix = Cesium.Matrix4.fromTranslation(offset);
-
     tileset.style = new Cesium.Cesium3DTileStyle({
       color: {
         conditions: [
@@ -1047,7 +1287,6 @@ async function loadStyled3DBAG() {
 
 async function init() {
   try {
-    addStaticHubs();
     const [grid, tall, sens, road] = await Promise.all([
       fetch("data/corridor_grid.json").then((r) => r.json()),
       fetch("data/tall_buildings.json").then((r) => r.json()),
@@ -1059,7 +1298,11 @@ async function init() {
     state.sensitiveZones = sens;
     state.roadBaseline = road;
 
+    // Attach real AHN elevation terrain so 3DBAG, heatmap, roads, and corridors share exact datum
+    viewer.terrainProvider = createAHNTerrainProvider();
+
     await loadCachedWeather();
+    addStaticHubs();
     buildRoadBaseline();
     buildSensitiveMarkers();
     buildSmoothRiskHeatmap();
@@ -1134,7 +1377,7 @@ document.getElementById("toggle-3dbag").addEventListener("change", (e) => {
   if (layerGroups.tileset) layerGroups.tileset.show = e.target.checked;
 });
 document.getElementById("toggle-risk-grid").addEventListener("change", (e) => {
-  if (layerGroups.riskEntity) layerGroups.riskEntity.show = e.target.checked;
+  if (layerGroups.riskImageryLayer) layerGroups.riskImageryLayer.show = e.target.checked;
 });
 document.getElementById("toggle-wakes").addEventListener("change", (e) => {
   layerGroups.wakeEntities.forEach((ent) => { ent.show = e.target.checked; });
