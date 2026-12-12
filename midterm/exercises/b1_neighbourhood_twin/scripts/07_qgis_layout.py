@@ -96,7 +96,7 @@ legend.setLinkedMap(m)
 legend.setAutoUpdateModel(False)
 lroot = legend.model().rootGroup()
 lroot.clear()
-for lyr in (bld, na, bus, boundary):
+for lyr in (bld, bus, boundary):
     lroot.addLayer(lyr)
 legend.setTitle("Legend")
 legend.attemptMove(QgsLayoutPoint(213, 22, QgsUnitTypes.LayoutMillimeters))
@@ -109,7 +109,6 @@ info.setText(
     "Mapped column: canopy_pct_25m\n"
     "Provenance class: derived (from a modelled\n"
     "canopy mask: AHN DSM - DTM >= 3 m, buildings masked)\n\n"
-    "Grey buildings: no value (not available)\n\n"
     "Sources (retrieved 12-12-2026):\n"
     "- CBS Wijken en Buurten 2024 via PDOK (CC BY 4.0)\n"
     "- BAG via PDOK, 3D BAG (CC BY 4.0)\n"

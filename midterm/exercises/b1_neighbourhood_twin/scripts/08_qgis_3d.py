@@ -30,6 +30,16 @@ try:
     bld.triggerRepaint()
     canvas = iface.createNewMapCanvas3D("3D view Twekkelerveld")
     log.write("canvas created\n")
+    # make the 3D view big so the screenshot has a usable resolution
+    from qgis.PyQt.QtWidgets import QApplication, QDockWidget
+    for w in QApplication.allWidgets():
+        if "3D view Twekkelerveld" in (w.windowTitle() or ""):
+            log.write("found %s floating=%s\n" % (type(w).__name__, getattr(w, "isFloating", lambda: "-")()))
+            if isinstance(w, QDockWidget):
+                w.setFloating(True)
+            if isinstance(w, QDockWidget) or w.isWindow():
+                w.resize(1500, 950)
+                w.move(60, 60)
 except Exception:
     log.write(traceback.format_exc())
 log.flush()
