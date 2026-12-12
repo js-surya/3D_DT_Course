@@ -18,9 +18,9 @@ The exercises count for 5% of the final grade (results 2% + reflection 3%). Comp
 
 ## Chosen track
 
-- [ ] **Track A – no programming:** the 5 initial exercises
+- [x] **Track A – no programming:** the 5 initial exercises
 - [x] **Track B – advanced (programming needed):** cross-domain digital twin and sensor data integration
-- [ ] **Bonus:** I completed both tracks
+- [x] **Bonus:** I completed both tracks
 
 ---
 
@@ -94,22 +94,22 @@ All parts together as a check before Twinmotion (AHN terrain, 3D BAG buildings, 
 - **How useful is it for your own digital twin? Will you use it in your final?**
   Yes, this one I will use. In my drone corridor twin the roads and parking areas are places where people and cars are, so they count for the ground risk under the flight path, and the busy roads are also places the drone should cross as quickly as possible. The buffer per road type is a simple way to turn OSM lines into areas with a realistic width, and I can do it in QGIS or in Python and export it to the web viewer instead of to Blender. I also learned to have a backup for Overpass, because my workflow broke when the server did not want to answer.
 
-### Exercise A5: Twinmotion (to do)
+### Exercise A5: Twinmotion
 
 **Result**
 
-![Exercise A5 result](figures/track-a/a5_result.png)
+![Exercise A5 result: AHN landscape, 3D BAG buildings, OSM roads and parking and my new building (the courtyard block in the middle) in Twinmotion](figures/track-a/a5_result.png)
 
-_Optional: link to an output file or online result._
+The Twinmotion project itself (a5_campus.tm, 32 MB) is not in the repo because of its size; the import values are in [`exercises/track_a/README.md`](exercises/track_a/README.md).
 
 **Reflection**
 
 - **What did you do?**
-  _Your answer here._
+  I installed Twinmotion 2026.1 through the Epic Games Launcher and put all parts from A1 to A4 together in one scene. First the landscape from my DTM heightmap with largest dimension 4033 m. I used an amplitude of 2 m like the guide instead of the real 18.5 m, because my roads and the new building are flat at z = 0 and with the real relief parts of the roads would disappear under the terrain. I lowered the landscape 0.95 m so the campus ground is about at z = 0. Then I imported the roads and parking (FBX, keep hierarchy), the existing 3D BAG buildings (OBJ) and my new building (FBX), hid the default starting ground and landscape, saved the project and exported an image from the Media part.
 - **What did you struggle with, and how did you solve it?**
-  _Your answer here._
+  Every file behaved differently. The OBJ buildings came in 100 times too small (a 40 m wide campus), so I needed the scale of 10000 % from the guide after all, even though my file was already in metres. For the roads the guide rotates the FBX, but when I set a rotation of 90 degrees on X my road network became a standing wall, so I set it back to 0 because it was already right. After import the roads were not visible at all: the default starting ground and landscape of the template were lying over them, and after hiding those the roads and parking showed up. I also thought the landscape was placed with its corner on the origin, because in some views there was an empty edge next to my building. I moved it by half its size, but then the roads no longer matched the ditches and paths in the terrain, so I put it back to 0, 0. Finding my own building was also confusing: in the Twinmotion coordinates it is on the other side of the origin than in Blender (the y axis is flipped on the FBX import). To be sure nothing was mirrored I compared the result with my Blender check render from A4, and the fan shaped parking, the long parking strip and the big hall are in the same order around the building. Moving the camera with the mouse did not work well for me, so in the end I typed the camera position and angle in the XYZ panel of the viewport. With a low camera there was a white band over the bottom of the view; from about 400 m high it was gone, which is why the image is quite steep. I did not dig out the water connection and did not add trees, people or a video, so this is the basic version of the exercise.
 - **How useful is it for your own digital twin? Will you use it in your final?**
-  _Your answer here._
+  Only partly. Twinmotion gives a nice picture of how a new building fits in the existing campus, and for my drone corridor twin a fly through along the route from the UT to MST would be a good way to show the hospital or the municipality where the drone flies. But it is a presentation tool: it has no live data (wind, flight status) and no queries, and the export is a still image or a video. My final twin will be a web viewer, so I would at most use Twinmotion for one presentation image or video, not as part of the twin itself. What I will keep from this exercise is the habit of checking every import (size, axes, position) against a known reference before trusting the scene.
 
 ---
 

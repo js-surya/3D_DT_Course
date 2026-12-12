@@ -11,7 +11,7 @@ All exercises use the same local origin so the parts line up in Twinmotion:
 | `a2/` | 02 QGIS to Blender | `shapefiles/` (plot, building, water), `aerial_ref.jpg` (+ `.jgw`), `a2_plot.blend` |
 | `a3/` | 03 3D building in Blender | `new_building.fbx`, `a3_building.blend` |
 | `a4/` | 04 OSM to 3D model | `shapefiles/`, `campus_roads.fbx` (roads + parking), `a4_roads.blend` |
-| `a5/` | 05 Twinmotion | to do (see below) |
+| `a5/` | 05 Twinmotion | project `a5_campus.tm` kept outside the repo (32 MB), result image in `figures/track-a/a5_result.png` |
 | `scripts/` | all steps | PyQGIS and Blender (bpy) scripts, run in the order below |
 
 ## Software
@@ -52,6 +52,11 @@ Blender -b a1/a1_check_terrain_buildings.blend --python scripts/combined_check.p
 `qgis-python` = `/Applications/QGIS-final-4_4_0.app/Contents/MacOS/python` with `QT_QPA_PLATFORM=offscreen`, `PROJ_DATA` (and for A4 `GDAL_DATA`) set to the folders inside the QGIS app. `render_workbench.py` and `gui_screenshot.py` make the screenshots.
 
 ## A5 Twinmotion: values for the import
+
+What I used in the end (Twinmotion 2026.1): landscape 4033 m with amplitude 2 m at position z = -0.95 m (x, y = 0), roads FBX with keep hierarchy and no rotation, buildings OBJ with collapse all and scale 10000 %, new building FBX without changes. The default Starting Ground, Starting Landscape and Starting Base are hidden. In Twinmotion the y axis of the FBX and OBJ is flipped, so the new building is at y = +351 to +425 there. The image is a Media image (1920 x 1080) from camera position 140, 570, 400 m, pitch -48, yaw -112.
+
+The notes I wrote before the import:
+
 
 - **Landscape:** `a1/terrain_dtm_heightmap_16bit.png` (4033 x 2017 px, 1 m per pixel), largest dimension **4033 m**, amplitude **18.5 m** (DTM NAP 21.84 to 40.34 m). The centre of the landscape is the origin. Its lowest point is NAP 21.84 m, so its base has to sit 8.16 m below the zero of the models (z = -8.16 m).
 - **Relief:** the roads and the new building are flat at z = 0, but the real ground on the campus goes from about 4 m lower to 2 m higher than that (NAP 26 to 32 m). With the real amplitude some roads will be under the landscape or float above it. The guide uses a near-flat landscape (amplitude 2 m), which avoids this; otherwise sculpt the terrain or lift the roads a bit.
