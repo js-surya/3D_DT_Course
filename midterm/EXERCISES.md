@@ -140,15 +140,20 @@ Main figures from my run (12-12-2026): 2571 buildings in use, 2385 dwellings, 87
 
 **Result**
 
-![Exercise B2 result](figures/track-b/b2_result.png)
+![Exercise B2 result: the temperature twin for SMC_19460 with map, data age warning, statistics and chart](figures/track-b/b2_result.png)
 
-_Optional: link to your code, an output file or an online result._
+![Exercise B2: GET /api/twin executed in the FastAPI docs, 200 response with the sensor JSON](figures/track-b/b2_api_docs.png)
+
+Experiments: threshold set to 7 °C, below the current reading, so the twin says "Above teaching threshold" while the measurement stays the same ([screenshot](figures/track-b/b2_threshold_experiment.png)), and the same code connected to the second sensor OHN_tw-5004 next to the UT campus ([screenshot](figures/track-b/b2_second_sensor.png)).
+
+Code: [`exercises/b2_sensor_twin/`](exercises/b2_sensor_twin/).
 
 **Reflection**
 
 - **What did you do?**
-  _Your answer here._
+  I built the temperature twin from the workshop: a FastAPI backend that reads measurement box SMC_19460 from the RIVM Samen Meten API, checks that the datastream really is temperature in °C from the right box, caches the result for five minutes and serves it at /api/twin. The page in HTML, CSS and JavaScript shows the latest value, the sensor on a Leaflet map and the last 24 observations, and asks the backend again every minute. I tested the endpoint in /docs and compared the newest value with the RIVM API directly (7.33 °C at 03:00 UTC on 10 December in both). Then I did the experiments: with the threshold at 7 °C the label changed to "Above teaching threshold" without the measurement changing, and by only changing thing_id and datastream_id in config.json the same code showed OHN_tw-5004. As my own extension I added a chart of the observations, the minimum, maximum and average, and a line that says how old the latest observation is.
 - **What did you struggle with, and how did you solve it?**
-  _Your answer here._
+  When I first opened the twin, SMC_19460 showed "Old observation". I thought my code was wrong, but when I checked the RIVM API the newest observation there was also from 10 December, so the sensor had simply stopped sending data for more than two days. The twin was right to flag it, but you only notice this if you read the small status line, so I added the age line with a warning in the panel. The table also has gaps (nothing between 04:00 and 15:00 on 9 December). In my first version of the chart Chart.js connected the points across the gap, which looked like a smooth warming trend over eleven hours that was never measured. I changed the x axis to real time and break the line when there is more than two hours between observations. A smaller thing: for every experiment I had to restart the server after changing config.json, because the config is only read at startup and --reload only watches the Python files.
 - **How useful is it for your own digital twin? Will you use it in your final?**
-  _Your answer here._
+  Yes, the structure is very close to what I need. My drone corridor twin already uses a FastAPI routing service and live weather, and this exercise showed me how to do it more carefully: keep the external API behind my own backend, cache it so I do not request it on every page load, keep the original observation time and flag old data instead of showing it as current. The stale SMC_19460 sensor is a good example of why that matters, because a drone operator should never see a two-day-old value as live conditions. The RIVM sensors themselves are less useful for me, because they measure temperature at street level and my routing needs wind at flight altitude, which I take from a forecast model. I might still show the nearest RIVM sensors as a ground check, for example OHN_tw-5004, which sits right next to the start of my corridor at the UT campus, since temperatures around 0 °C matter for battery performance.
+

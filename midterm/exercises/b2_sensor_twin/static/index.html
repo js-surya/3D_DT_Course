@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <title>Enschede temperature twin</title>
+
+  <!-- Our stylesheet -->
+  <link rel="stylesheet" href="/static/style.css">
+
+  <!-- Leaflet map library -->
+  <link rel="stylesheet"
+        href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+  <script defer
+          src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- Chart.js for the temperature graph (my extension) -->
+  <script defer
+          src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <!-- Our JavaScript -->
+  <script defer src="/static/app.js"></script>
+</head>
+
+<body>
+  <main>
+    <h1>Enschede temperature twin</h1>
+    <p>A teaching model of a published measurement location.</p>
+
+    <p id="connection" role="status">
+      Waiting for the first request
+    </p>
+
+    <section id="twin">
+      <h2 id="site">Measurement site</h2>
+
+      <p id="temperature">No temperature yet</p>
+      <p id="condition">No interpreted state yet</p>
+      <p id="observed">Observation time unknown</p>
+      <p id="age">Age of the observation unknown</p>
+      <p id="fetched">Source check time unknown</p>
+      <p id="source">Source unknown</p>
+      <p id="coordinates">Coordinates unknown</p>
+
+      <p>
+        <a id="map-link" hidden target="_blank" rel="noopener">
+          Open published location on OpenStreetMap
+        </a>
+      </p>
+    </section>
+
+    <h2>Published location</h2>
+
+    <p id="map-status">
+      Map loads after the first successful data request.
+    </p>
+
+    <div id="map"
+         aria-label="Map of the published sensor location"></div>
+
+    <h2>Temperature over the recent observations</h2>
+
+    <p id="stats">No statistics yet</p>
+
+    <div id="chart-box">
+      <canvas id="chart"
+              aria-label="Line chart of the recent temperature observations"></canvas>
+    </div>
+
+    <h2>Recent observations</h2>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Observation time</th>
+          <th>Temperature °C</th>
+        </tr>
+      </thead>
+
+      <tbody id="history"></tbody>
+    </table>
+
+    <p>
+      Data: RIVM Samen Meten. Values may be delayed.
+      No household or building association is assumed.
+    </p>
+  </main>
+</body>
+</html>

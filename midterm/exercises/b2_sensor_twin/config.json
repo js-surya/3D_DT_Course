@@ -1,0 +1,7 @@
+{
+  "thing_id": 12324,
+  "datastream_id": 55965,
+  "upstream_seconds": 300,
+  "stale_hours": 4,
+  "warm_threshold_c": 25
+}
