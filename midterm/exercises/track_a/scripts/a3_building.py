@@ -17,6 +17,36 @@ from mathutils import Vector
 
 ROOT = Path(__file__).resolve().parent.parent
 FLOOR = 4.0
+
+
+def orient_islands(bm):
+    """Recalculate Outside, then check every separate part: a closed part with outward
+    normals has a positive volume, so flip the parts where it is negative."""
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    seen, flipped, total = set(), 0, 0
+    for start in bm.faces:
+        if start.index in seen:
+            continue
+        island, stack = [], [start]
+        seen.add(start.index)
+        while stack:
+            f = stack.pop()
+            island.append(f)
+            for e in f.edges:
+                for g in e.link_faces:
+                    if g.index not in seen:
+                        seen.add(g.index)
+                        stack.append(g)
+        vol = 0.0
+        for f in island:
+            vs = [v.co for v in f.verts]
+            for i in range(1, len(vs) - 1):
+                vol += vs[0].dot(vs[i].cross(vs[i + 1])) / 6.0
+        total += 1
+        if vol < 0:
+            bmesh.ops.reverse_faces(bm, faces=island)
+            flipped += 1
+    return total, flipped
 FLOORS = 4
 EXTRA_NORTH = 2
 BAY = 3.0
@@ -155,20 +185,22 @@ for f in mid:
 
 # roofs: inset 0.5 m and lower the inner part 0.6 m -> parapet
 roofs = [f for f in bm.faces if f.normal.z > 0.5 and centre(f).z > FLOOR + 1]
+roof_z = {f: max(v.co.z for v in f.verts) for f in roofs}
 regions = bmesh.ops.inset_region(bm, faces=roofs, thickness=0.5, depth=0.0, use_even_offset=True)
-bmesh.ops.translate(bm, verts=list({v for f in roofs for v in f.verts}), vec=Vector((0, 0, -0.6)))
+# set the inner roof exactly 0.6 m lower (moving the vertices gave roofs that were not flat)
+for f in roofs:
+    for v in f.verts:
+        v.co.z = roof_z[f] - 0.6
 for f in regions["faces"]:
     f.material_index = 0
 
 bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.001)
-bmesh.ops.dissolve_degenerate(bm, dist=0.01, edges=bm.edges)  # tiny slivers at the window corners
-bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
 # Face Orientation showed the whole building red (normals inside) after Recalculate Outside,
 # a closed mesh with outward normals has a positive volume, so flip if it is negative
+bm.faces.ensure_lookup_table()
+parts, flipped = orient_islands(bm)
 vol = bm.calc_volume(signed=True)
-if vol < 0:
-    bmesh.ops.reverse_faces(bm, faces=bm.faces)
-print("volume m3:", round(abs(vol)), "flipped" if vol < 0 else "ok")
+print("volume m3:", round(vol), "parts", parts, "flipped", flipped)
 bm.to_mesh(me)
 bm.free()
 

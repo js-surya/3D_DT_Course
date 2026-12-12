@@ -1,22 +1,22 @@
 {
   "source": "AHN DTM 0.5 m via PDOK WCS (dtm_05m), requested at 1 m",
   "extent_rd_new": [
-    253500.0,
-    472850.0,
-    257650.0,
-    474900.0
+    253558.5,
+    472866.5,
+    257591.5,
+    474883.5
   ],
   "size_m": [
-    4150.0,
-    2050.0
+    4033.0,
+    2017.0
   ],
   "heightmap_px": [
     4033,
     2017
   ],
-  "height_min_m_nap": 21.8,
-  "height_max_m_nap": 40.32,
-  "amplitude_m": 18.52,
+  "height_min_m_nap": 21.84,
+  "height_max_m_nap": 40.34,
+  "amplitude_m": 18.5,
   "centre_rd_new": [
     255575.0,
     473875.0

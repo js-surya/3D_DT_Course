@@ -12,6 +12,8 @@ from pathlib import Path
 
 import numpy as np
 import rasterio
+import rasterio.windows
+import rasterio.coords
 from rasterio.enums import Resampling
 from rasterio.fill import fillnodata
 from PIL import Image
@@ -38,13 +40,19 @@ with rasterio.open(SRC) as src:
     if still_empty.any():
         filled[still_empty] = np.median(filled[~still_empty])
 
-    # resample to the heightmap size
+    # cut a window of exactly 4033 x 2017 m around the centre, so 1 pixel = 1 m in both
+    # directions (Twinmotion only asks for the largest dimension; my first version squeezed
+    # 4150 x 2050 m into 4033 x 2017 px, which stretches the terrain by 1.2 % in y)
+    cx, cy = (bounds.left + bounds.right) / 2, (bounds.bottom + bounds.top) / 2
+    win_bounds = (cx - WIDTH / 2, cy - HEIGHT / 2, cx + WIDTH / 2, cy + HEIGHT / 2)
     profile = src.profile
     with rasterio.io.MemoryFile() as mem:
         profile.update(dtype="float32", nodata=None, count=1)
         with mem.open(**profile) as tmp:
             tmp.write(filled, 1)
-            small = tmp.read(1, out_shape=(HEIGHT, WIDTH), resampling=Resampling.bilinear)
+            win = rasterio.windows.from_bounds(*win_bounds, transform=tmp.transform)
+            small = tmp.read(1, window=win, out_shape=(HEIGHT, WIDTH), resampling=Resampling.bilinear)
+    bounds = rasterio.coords.BoundingBox(*win_bounds)
 
 zmin, zmax = float(small.min()), float(small.max())
 img16 = np.round((small - zmin) / (zmax - zmin) * 65535).astype("uint16")

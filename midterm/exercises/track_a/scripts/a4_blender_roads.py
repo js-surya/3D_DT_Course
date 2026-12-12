@@ -15,6 +15,36 @@ ROOT = Path(__file__).resolve().parent.parent
 A4 = ROOT / "a4"
 ORIGIN = (255575.0, 473875.0)
 
+
+def orient_islands(bm):
+    """Recalculate Outside, then check every separate part: a closed part with outward
+    normals has a positive volume, so flip the parts where it is negative."""
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    seen, flipped, total = set(), 0, 0
+    for start in bm.faces:
+        if start.index in seen:
+            continue
+        island, stack = [], [start]
+        seen.add(start.index)
+        while stack:
+            f = stack.pop()
+            island.append(f)
+            for e in f.edges:
+                for g in e.link_faces:
+                    if g.index not in seen:
+                        seen.add(g.index)
+                        stack.append(g)
+        vol = 0.0
+        for f in island:
+            vs = [v.co for v in f.verts]
+            for i in range(1, len(vs) - 1):
+                vol += vs[0].dot(vs[i].cross(vs[i + 1])) / 6.0
+        total += 1
+        if vol < 0:
+            bmesh.ops.reverse_faces(bm, faces=island)
+            flipped += 1
+    return total, flipped
+
 bpy.ops.wm.read_homefile(use_empty=True)  # factory settings would switch BlenderGIS off
 gs = importlib.import_module("BlenderGIS-master.geoscene")
 geo = gs.GeoScene(bpy.context.scene)
@@ -45,10 +75,12 @@ for o in objs:
     res = bmesh.ops.extrude_face_region(bm, geom=faces)        # E
     verts = [e for e in res["geom"] if isinstance(e, bmesh.types.BMVert)]
     bmesh.ops.translate(bm, verts=verts, vec=Vector((0, 0, -0.3)))  # Move Z -0.3
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)           # Recalculate Outside
+    bm.faces.ensure_lookup_table()
+    parts, flipped = orient_islands(bm)                          # Recalculate Outside
+    # (one flip for the whole mesh was not enough: some parking areas stayed inside out,
+    #  which showed up as a 10 % too small volume)
     vol = bm.calc_volume(signed=True)
-    if vol < 0:
-        bmesh.ops.reverse_faces(bm, faces=bm.faces)
+    print(o.name, "parts", parts, "flipped", flipped)
     bm.to_mesh(o.data)
     bm.free()
     print(o.name, "after extrude:", len(o.data.vertices), "verts", len(o.data.polygons), "faces",

@@ -21,8 +21,8 @@ TILES = [ROOT / "3dbag/8-960-664-obj/8-960-664-LoD22-3D.obj",
 info = json.loads((ROOT / "terrain_dtm_heightmap_info.json").read_text())
 CX, CY = info["centre_rd_new"]
 # z = 0 at the campus ground level (AHN DTM median around Horst/Carre 29.8 m and my A2 plot
-# 30.5 m), first I used the lowest terrain point (21.8 m) but then the buildings floated ~8 m
-# above the roads and my new building, which are at z = 0
+# 30.5 m); first I used the lowest terrain point (21.8 m), which would put the buildings ~8 m
+# higher than the roads and my new building, which start at z = 0
 CZ = 30.0
 
 t0 = time.time()

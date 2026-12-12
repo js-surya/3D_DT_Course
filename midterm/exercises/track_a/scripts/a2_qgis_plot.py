@@ -28,7 +28,7 @@ Processing.initialize()
 
 OUT = Path(__file__).resolve().parent.parent / "a2" / "shapefiles"
 OUT.mkdir(parents=True, exist_ok=True)
-BUFFER = -15  # guide example is -20, but my plot is only ~50-60 m deep, -20 left a very narrow courtyard
+BUFFER = -15  # guide example is -20; -15 keeps a bigger courtyard (3072 m2, -20 would give 1769 m2)
 
 
 def memory_polygon(name, rings):

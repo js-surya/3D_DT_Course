@@ -1,22 +1,22 @@
 {
   "source": "AHN DSM 0.5 m via PDOK WCS (dsm_05m), requested at 1 m",
   "extent_rd_new": [
-    253500.0,
-    472850.0,
-    257650.0,
-    474900.0
+    253558.5,
+    472866.5,
+    257591.5,
+    474883.5
   ],
   "size_m": [
-    4150.0,
-    2050.0
+    4033.0,
+    2017.0
   ],
   "heightmap_px": [
     4033,
     2017
   ],
-  "height_min_m_nap": 22.07,
-  "height_max_m_nap": 91.2,
-  "amplitude_m": 69.13,
+  "height_min_m_nap": 22.08,
+  "height_max_m_nap": 91.23,
+  "amplitude_m": 69.15,
   "centre_rd_new": [
     255575.0,
     473875.0

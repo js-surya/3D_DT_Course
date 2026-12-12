@@ -17,7 +17,7 @@ All exercises use the same local origin so the parts line up in Twinmotion:
 ## Software
 
 - QGIS 4.4 (its own python for the PyQGIS scripts)
-- Blender 5.3 with BlenderGIS (GitHub master zip, installed with Edit > Preferences > Add-ons > Install from Disk)
+- Blender 5.3 with BlenderGIS (GitHub master zip; `scripts/install_blendergis.py` does the same as Edit > Preferences > Add-ons > Install from Disk)
 - Python 3.12 with rasterio, numpy, pillow (for the heightmap)
 
 ## Input data (not in the repo, too big)
@@ -46,7 +46,8 @@ Blender -b a1/a1_check_terrain_buildings.blend --python scripts/combined_check.p
 
 ## A5 Twinmotion: values for the import
 
-- **Landscape:** `a1/terrain_dtm_heightmap_16bit.png`, largest dimension **4150 m**, amplitude **18.52 m** (DTM NAP 21.8 to 40.3 m). The centre of the landscape is the origin. Its lowest point is NAP 21.8 m, so it has to sit 8.2 m below the zero of the models (z = -8.2 m).
+- **Landscape:** `a1/terrain_dtm_heightmap_16bit.png` (4033 x 2017 px, 1 m per pixel), largest dimension **4033 m**, amplitude **18.5 m** (DTM NAP 21.84 to 40.34 m). The centre of the landscape is the origin. Its lowest point is NAP 21.84 m, so its base has to sit 8.16 m below the zero of the models (z = -8.16 m).
+- **Relief:** the roads and the new building are flat at z = 0, but the real ground on the campus goes from about 4 m lower to 2 m higher than that (NAP 26 to 32 m). With the real amplitude some roads will be under the landscape or float above it. The guide uses a near-flat landscape (amplitude 2 m), which avoids this; otherwise sculpt the terrain or lift the roads a bit.
 - **Roads:** `a4/campus_roads.fbx`, exported X forward / Z up, top of the road at z = 0. The guide rotates it -90 degrees after import, check this against the map.
 - **Existing buildings:** `a1/campus_buildings_lod22.obj`, in metres, Z up, ground at about z = 0. The guide scales them by 10000 and rotates 180 degrees for their file; mine are already in metres, so first check the size (a building should be about 10 to 25 m high).
 - **New building:** `a3/new_building.fbx`, footprint x -33 to 115 m, y -425 to -351 m, 24 m high.

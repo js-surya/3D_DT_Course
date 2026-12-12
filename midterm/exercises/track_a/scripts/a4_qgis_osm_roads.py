@@ -10,7 +10,7 @@ Guide steps, done with processing:
  5. select by expression per road type where "Buffered" is NULL, buffer the selection with half
     the road width, set Buffered = 1, repeat until all roads are done (waterways etc. are skipped)
  6. export to shapefiles (RD New)
-Extra (my own): the buffers overlap at every crossing, which flickers in Blender/Twinmotion, so
+Extra (my own): the buffers overlap at every crossing (faces on top of each other flicker), so
 the buffers are dissolved, parking is cut out where it overlaps a road, and both are
 tessellated (BlenderGIS cannot import polygons with holes in one face).
 """
@@ -65,7 +65,7 @@ save(boundary, "boundary")
 # 2. OSM data of the boundary extent.
 # QuickOSM installed fine, but its processing tools fail outside the QGIS window in QGIS 4.4
 # ("Error creating algorithm from createInstance()"), and overpass-api.de (the server QuickOSM
-# uses) refused my requests. So the same data (all keys, bbox of the boundary) was downloaded
+# uses) refused my own request for the data. So the same data (all keys, bbox of the boundary) was downloaded
 # from the OSM API (api.openstreetmap.org/api/0.6/map) as campus.osm and opened with the
 # QGIS OSM reader, which gives the same layers as QuickOSM: points, lines, multilinestrings,
 # multipolygons.
