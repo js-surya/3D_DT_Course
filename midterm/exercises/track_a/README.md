@@ -53,7 +53,7 @@ Blender -b a1/a1_check_terrain_buildings.blend --python scripts/combined_check.p
 
 ## A5 Twinmotion: values for the import
 
-What I used in the end (Twinmotion 2026.1): landscape 4033 m with amplitude 2 m at position z = -0.95 m (x, y = 0), roads FBX with keep hierarchy and no rotation, buildings OBJ with collapse all and scale 10000 %, new building FBX without changes. The default Starting Ground, Starting Landscape and Starting Base are hidden. In Twinmotion the y axis of the FBX and OBJ is flipped, so the new building is at y = +351 to +425 there. The image is a Media image (1920 x 1080) from camera position 140, 570, 400 m, pitch -48, yaw -112.
+What I used in the end (Twinmotion 2026.1): landscape 4033 m with amplitude 2 m at position z = -0.95 m (x, y = 0), roads FBX with keep hierarchy and no rotation, buildings OBJ with collapse all and scale 10000 %, new building FBX without changes. The default Starting Ground, Starting Landscape and Starting Base are hidden. In Twinmotion the y axis of the FBX and OBJ is flipped, so the new building is at about y = +390 there (estimated from a top view, not measured). The image is a Media image (1920 x 1080) from camera position 140, 570, 400 m, pitch -48, yaw -112.
 
 The notes I wrote before the import:
 
