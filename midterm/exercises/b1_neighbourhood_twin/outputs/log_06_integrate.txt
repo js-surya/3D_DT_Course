@@ -1,0 +1,25 @@
+  top 10 'opportunity' buildings:
+         pand_id  year_built  gas_m3_yr  pv_kwh_yr  canopy_pct_25m  dist_bus_stop_m
+0153100000234881        2008    18480.0    88303.0             0.0             67.0
+0153100000246605        2008    12320.0   143984.0             1.0             30.0
+0153100000265853        1957    10780.0   285853.0             2.0             21.0
+0153100000206898        1966     5390.0    13694.0             2.0             28.0
+0153100000215581        1966     5390.0    13694.0             2.0             33.0
+0153100000231271        2008    17710.0   220104.0             3.0             59.0
+0153100000202634        1956    13860.0    59909.0             2.0             94.0
+0153100000268543        1968     1540.0    79946.0             1.0             45.0
+0153100000288091        1966     5390.0    13895.0             0.0            139.0
+0153100000229117        1966     5390.0    13492.0             2.0             80.0
+  figures of record:
+    buildings_in_use                 2571 count  [registered]
+    residential_buildings            1303 count  [derived]
+    dwellings_counted                2385 count  [derived]
+    bag3d_match                      87.5 %  [derived]
+    gas_demand_residential           1.836 million m3/yr  [modelled]
+    electricity_demand_residential   4.913 GWh/yr  [modelled]
+    pv_potential_residential         9.415 GWh/yr  [modelled]
+    pv_potential_all_roofs           12.722 GWh/yr  [modelled]
+    canopy_cover                     8.5 %  [modelled]
+    share_within_400m_bus_stop       100.0 %  [derived]
+  wrote layer 'buildings' (2571 rows) -> twin_twekkelerveld.gpkg
+  exports written to ~/twin_twekkelerveld/outputs

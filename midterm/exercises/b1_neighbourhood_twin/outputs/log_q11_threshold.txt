@@ -1,0 +1,9 @@
+== threshold 2 m
+  tree canopy cover of the neighbourhood: 11.5% (9.7 ha of 84.6 ha)
+  canopy within 25 m of a building: median 7%, lowest quarter below 4%
+== threshold 5 m
+  tree canopy cover of the neighbourhood: 5.2% (4.4 ha of 84.6 ha)
+  canopy within 25 m of a building: median 2%, lowest quarter below 0%
+== threshold 3 m
+  tree canopy cover of the neighbourhood: 8.5% (7.2 ha of 84.6 ha)
+  canopy within 25 m of a building: median 4%, lowest quarter below 1%

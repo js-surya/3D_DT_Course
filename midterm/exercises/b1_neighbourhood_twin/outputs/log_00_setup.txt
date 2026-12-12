@@ -1,0 +1,14 @@
+Python 3.12.16 on Darwin arm64
+  OK   geopandas    1.2.1
+  OK   shapely      2.2.0
+  OK   pyproj       3.8.0
+  OK   rasterio     1.5.2
+  OK   osmnx        2.2.0
+  OK   requests     2.34.2
+  OK   pandas       3.1.2
+  OK   numpy        2.5.5
+  OK   matplotlib   3.11.2
+  OK   pyogrio      0.13.0
+  network: PDOK answered with HTTP 200
+
+Environment OK, continue with 01_area.py

@@ -1,0 +1,34 @@
+column,domain,source,provenance_class,unit,computed
+pand_id,spine,BAG (PDOK),registered,-,2026-12-12
+year_built,spine,BAG (PDOK),registered,year,2026-12-12
+status,spine,BAG (PDOK),registered,-,2026-12-12
+aantal_verblijfsobjecten,spine,BAG (PDOK),registered,count,2026-12-12
+is_residential,spine,n_dwellings > 0,derived,bool,2026-12-12
+ground_m_nap,spine,3D BAG LoD2.2,modelled,m NAP,2026-12-12
+n_roof_parts,spine,3D BAG LoD2.2 roof parts,derived,count,2026-12-12
+roof_mean_m_nap,spine,"3D BAG, area-weighted b3_h_50p",modelled,m NAP,2026-12-12
+roof_max_m_nap,spine,3D BAG LoD2.2,modelled,m NAP,2026-12-12
+volume_lod22_m3,spine,3D BAG LoD2.2,modelled,m3,2026-12-12
+pointcloud_source,spine,3D BAG LoD2.2 metadata,registered,-,2026-12-12
+score_opportunity,cross,weighted ranks (teaching weights),assumed,0-1,2026-12-12
+footprint_m2,spine,BAG geometry,derived,m2,2026-12-12
+n_units,spine,BAG verblijfsobject,derived,count,2026-12-12
+n_dwellings,spine,BAG verblijfsobject,derived,count,2026-12-12
+floor_area_m2,spine,BAG verblijfsobject,registered,m2,2026-12-12
+height_m,spine,3D BAG LoD2.2,modelled,m,2026-12-12
+roof_type,spine,3D BAG LoD2.2,modelled,-,2026-12-12
+roof_flat_m2,spine,3D BAG LoD2.2,modelled,m2,2026-12-12
+roof_sloped_m2,spine,3D BAG LoD2.2,modelled,m2,2026-12-12
+gas_m3_yr,energy,CBS 2024 x dwellings,modelled,m3/yr,2026-12-12
+elec_kwh_yr,energy,CBS 2024 x dwellings,modelled,kWh/yr,2026-12-12
+co2_t_yr,energy,demand x assumed factors,modelled,tCO2/yr,2026-12-12
+eui_kwh_m2,energy,elec / floor area,derived,kWh/m2/yr,2026-12-12
+pv_usable_roof_m2,energy,3D BAG x assumed fractions,modelled,m2,2026-12-12
+pv_kwp,energy,usable roof / assumed m2 per kWp,modelled,kWp,2026-12-12
+pv_kwh_yr,energy,kWp x PVGIS yield,modelled,kWh/yr,2026-12-12
+pv_cover_pct,energy,pv / electricity,derived,%,2026-12-12
+canopy_pct_25m,ecology,canopy / ring area,derived,%,2026-12-12
+canopy_m2_25m,ecology,canopy mask within 25 m,derived,m2,2026-12-12
+dist_bus_stop_m,mobility,OSM bus stops,derived,m,2026-12-12
+dist_charger_m,mobility,OSM charging stations,derived,m,2026-12-12
+bus_within_400m,mobility,dist <= 400 m (assumed rule),derived,bool,2026-12-12

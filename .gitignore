@@ -50,3 +50,7 @@ final/data/raw/
 AGENTS.md
 CLAUDE.md
 GEMINI.md
+
+# Small exercise outputs that must be handed in (exception to the rule above)
+!midterm/exercises/**/*.gpkg
+!midterm/exercises/**/*.tif

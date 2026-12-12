@@ -1,0 +1,20 @@
+Downloading BAG panden ...
+  bag:pand: page starting at 0 -> 1000 features
+  bag:pand: page starting at 1000 -> 1000 features
+  bag:pand: page starting at 2000 -> 1000 features
+  bag:pand: page starting at 3000 -> 1000 features
+  bag:pand: page starting at 4000 -> 837 features
+  2571 buildings in use inside Twekkelerveld
+Downloading BAG verblijfsobjecten ...
+  bag:verblijfsobject: page starting at 0 -> 1000 features
+  bag:verblijfsobject: page starting at 1000 -> 1000 features
+  bag:verblijfsobject: page starting at 2000 -> 1000 features
+  bag:verblijfsobject: page starting at 3000 -> 1000 features
+  bag:verblijfsobject: page starting at 4000 -> 507 features
+  2626 units in use, of which 2385 dwellings
+Downloading 3D BAG lod22 ...
+  BAG3D:lod22: page starting at 0 -> 9344 features
+  3D BAG: 9344 roof parts for 3804 buildings (2.5 parts per building)
+  3D BAG match: 87.5% of buildings have a height
+  wrote layer 'buildings' (2571 rows) -> twin_twekkelerveld.gpkg
+  wrote layer 'vbo_points' (2626 rows) -> twin_twekkelerveld.gpkg

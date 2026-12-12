@@ -1,0 +1,84 @@
+{
+  "buildings_in_use": {
+    "value": 2571,
+    "unit": "count",
+    "class": "registered",
+    "basis": "BAG panden in use whose representative point lies in the buurt (includes garages and sheds)",
+    "area": "BU01530301",
+    "date": "2026-12-12"
+  },
+  "residential_buildings": {
+    "value": 1303,
+    "unit": "count",
+    "class": "derived",
+    "basis": "buildings with at least one dwelling unit (woonfunctie) in use",
+    "area": "BU01530301",
+    "date": "2026-12-12"
+  },
+  "dwellings_counted": {
+    "value": 2385,
+    "unit": "count",
+    "class": "derived",
+    "basis": "BAG units in use with woonfunctie",
+    "reference": 2351,
+    "reference_source": "CBS woningvoorraad 2024",
+    "area": "BU01530301",
+    "date": "2026-12-12"
+  },
+  "bag3d_match": {
+    "value": 87.5,
+    "unit": "%",
+    "class": "derived",
+    "basis": "share of buildings in use that have a 3D BAG LoD2.2 height",
+    "area": "BU01530301",
+    "date": "2026-12-12"
+  },
+  "gas_demand_residential": {
+    "value": 1.836,
+    "unit": "million m3/yr",
+    "class": "modelled",
+    "basis": "CBS 2024 average gas use per dwelling x dwellings",
+    "area": "BU01530301",
+    "date": "2026-12-12"
+  },
+  "electricity_demand_residential": {
+    "value": 4.913,
+    "unit": "GWh/yr",
+    "class": "modelled",
+    "basis": "CBS 2024 average electricity delivery per dwelling x dwellings",
+    "area": "BU01530301",
+    "date": "2026-12-12"
+  },
+  "pv_potential_residential": {
+    "value": 9.415,
+    "unit": "GWh/yr",
+    "class": "modelled",
+    "basis": "residential roofs, assumed usable fractions and kWp density, PVGIS yield",
+    "area": "BU01530301",
+    "date": "2026-12-12"
+  },
+  "pv_potential_all_roofs": {
+    "value": 12.722,
+    "unit": "GWh/yr",
+    "class": "modelled",
+    "basis": "all roofs with 3D BAG data, same assumptions",
+    "area": "BU01530301",
+    "date": "2026-12-12"
+  },
+  "canopy_cover": {
+    "value": 8.5,
+    "unit": "%",
+    "class": "modelled",
+    "basis": "share of the buurt area with vegetation of 3 m or higher (AHN)",
+    "area": "BU01530301",
+    "date": "2026-12-12"
+  },
+  "share_within_400m_bus_stop": {
+    "value": 100.0,
+    "unit": "%",
+    "class": "derived",
+    "basis": "residential buildings, straight-line distance to the nearest OSM bus stop",
+    "area": "BU01530301",
+    "date": "2026-12-12"
+  }
+}

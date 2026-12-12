@@ -1,0 +1,7 @@
+  bus stops: 34 features from OSM
+  EV charging points: 7 features from OSM
+  buildings within 400 m of a bus stop: 100%
+  median distance to a public charger: 302 m
+  wrote layer 'buildings' (2571 rows) -> twin_twekkelerveld.gpkg
+  wrote layer 'bus_stops' (34 rows) -> twin_twekkelerveld.gpkg
+  wrote layer 'charge_points' (7 rows) -> twin_twekkelerveld.gpkg

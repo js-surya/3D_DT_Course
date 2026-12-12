@@ -1,0 +1,9 @@
+  probe cbs_buurten_2024   -> 200
+  probe bag_wfs            -> 200
+  probe bag3d_wfs          -> 200
+  probe ahn_wcs            -> 200
+  probe overpass_osm       -> 200
+  Twekkelerveld (BU01530301), Enschede, 4210 inhabitants, 2351 dwellings
+  wrote layer 'boundary' (1 rows) -> twin_twekkelerveld.gpkg
+  manifest written -> ~/twin_twekkelerveld/area_manifest.json
+  boundary bounds (RD New): [254557, 471794, 256027, 473025]; download box with 100 m margin: [254457, 471694, 256127, 473125]

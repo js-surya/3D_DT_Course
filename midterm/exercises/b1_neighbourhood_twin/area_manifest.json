@@ -1,0 +1,115 @@
+{
+  "area": {
+    "name": "Twekkelerveld",
+    "buurtcode": "BU01530301",
+    "wijkcode": "WK015303",
+    "gemeentecode": "GM0153",
+    "gemeente": "Enschede",
+    "boundary_source": "CBS Wijken en Buurten 2024 via PDOK OGC API Features",
+    "boundary_class": "registered",
+    "bounds_rd": [
+      254557,
+      471794,
+      256027,
+      473025
+    ],
+    "bbox_rd": [
+      254457,
+      471694,
+      256127,
+      473125
+    ],
+    "bbox_margin_m": 100,
+    "crs_analysis": "EPSG:28992",
+    "crs_web": "EPSG:4326"
+  },
+  "cbs_figures_2024": {
+    "inhabitants": 4210,
+    "households": 2385,
+    "dwellings": 2351,
+    "avg_gas_m3_per_dwelling": 770,
+    "avg_electricity_kwh_per_dwelling": 2060,
+    "avg_electricity_feed_in_kwh_per_dwelling": 340,
+    "pct_dwellings_with_pv": 19,
+    "pct_dwellings_with_gas": 95,
+    "pct_dwellings_district_heating": null,
+    "pct_rental_dwellings": 81,
+    "most_common_postcode4": "7521",
+    "class": "registered",
+    "note": "null = not available in the CBS table (sentinel -99997)"
+  },
+  "assumptions": {
+    "co2_kg_per_m3_gas": 1.78,
+    "co2_kg_per_kwh_electricity": 0.27,
+    "pv_usable_fraction_flat_roof": 0.5,
+    "pv_usable_fraction_sloped_roof": 0.3,
+    "pv_m2_per_kwp": 5.0,
+    "pv_yield_kwh_per_kwp_fallback": 950,
+    "tree_height_threshold_m": 3,
+    "canopy_buffer_m": 25,
+    "class": "assumed"
+  },
+  "sources": {
+    "cbs_wijken_buurten_2024": {
+      "url": "https://api.pdok.nl/cbs/wijken-en-buurten-2024/ogc/v1/collections/buurten/items",
+      "provider": "CBS via PDOK",
+      "licence": "CC BY 4.0 (CBS), checked on PDOK 12-12-2026",
+      "provenance": "registered",
+      "retrieved": "2026-12-12"
+    },
+    "bag": {
+      "url": "https://service.pdok.nl/lv/bag/wfs/v2_0",
+      "provider": "Kadaster via PDOK",
+      "licence": "record from dataset page",
+      "provenance": "registered",
+      "retrieved": "2026-12-12"
+    },
+    "bag3d_lod22": {
+      "url": "https://data.3dbag.nl/api/BAG3D/wfs",
+      "provider": "3DGI / TU Delft",
+      "licence": "record from 3dbag.nl",
+      "provenance": "modelled",
+      "note": "one row per roof part; height_m = area-weighted b3_h_50p - b3_h_maaiveld",
+      "retrieved": "2026-12-12"
+    },
+    "pvgis": {
+      "url": "https://re.jrc.ec.europa.eu/api/v5_3/PVcalc",
+      "provider": "EU JRC",
+      "licence": "record from the PVGIS website",
+      "provenance": "modelled",
+      "retrieved": "2026-12-12"
+    },
+    "ahn": {
+      "url": "https://service.pdok.nl/rws/actueel-hoogtebestand-nederland/wcs/v1_0",
+      "provider": "Rijkswaterstaat via PDOK",
+      "licence": "record from dataset page",
+      "provenance": "measured",
+      "retrieved": "2026-12-12"
+    },
+    "openstreetmap": {
+      "url": "https://overpass-api.de",
+      "provider": "OSM contributors",
+      "licence": "ODbL 1.0",
+      "provenance": "registered (community)",
+      "retrieved": "2026-12-12"
+    }
+  },
+  "energy": {
+    "pv_yield_kwh_per_kwp": 1006.88,
+    "pv_yield_class": "modelled (PVGIS 5.3)",
+    "demand_method": "CBS 2024 neighbourhood average per dwelling x dwellings per building",
+    "demand_class": "modelled",
+    "non_residential_demand": "not available (null)"
+  },
+  "ecology": {
+    "canopy_cover_pct_neighbourhood": 8.5,
+    "method": "AHN DSM minus gap-filled DTM >= threshold, all BAG buildings masked",
+    "class": "modelled"
+  },
+  "mobility": {
+    "cbs_dist_train_station_km": 1.5,
+    "cbs_dist_supermarket_km": 0.5,
+    "cbs_dist_primary_school_km": 0.4,
+    "method": "straight-line distance to nearest OSM feature"
+  }
+}

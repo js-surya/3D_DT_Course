@@ -1,0 +1,6 @@
+  PV yield used: 1007 kWh/kWp/year  [modelled (PVGIS 5.3)]
+  total roof area 17.5 ha on 84.6 ha of neighbourhood
+  residential buildings: 1303, dwellings counted: 2385 (CBS woningvoorraad: 2351)
+  modelled gas demand: 1.84 million m3/yr; electricity: 4.91 GWh/yr
+  rooftop PV potential: all buildings 12.72 GWh/yr, residential 9.42 GWh/yr
+  wrote layer 'buildings' (2571 rows) -> twin_twekkelerveld.gpkg
