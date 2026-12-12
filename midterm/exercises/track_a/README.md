@@ -27,6 +27,13 @@ All exercises use the same local origin so the parts line up in Twinmotion:
 - PDOK aerial photo (Actueel_orthoHR), bbox 255400,473300,255850,473600, 1800 x 1200 px (in `a2/`)
 - OSM data: `https://api.openstreetmap.org/api/0.6/map?bbox=6.83867,52.23348,6.87140,52.25006` saved as `a4/osm/campus.osm` (OSM contributors, ODbL)
 
+## Licences (all open, may be shared)
+
+- AHN (Rijkswaterstaat / Het Waterschapshuis): CC0
+- 3D BAG (3DGI / TU Delft): CC BY 4.0
+- PDOK aerial photo (Beeldmateriaal Nederland): CC BY 4.0
+- OpenStreetMap: ODbL, (c) OpenStreetMap contributors
+
 ## Run order
 
 ```
