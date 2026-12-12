@@ -1,0 +1,8 @@
+plot area m2: 8165
+courtyard area m2: 3072
+building footprint m2: 5093
+connector top snapped at 473474.72 473473.47
+water area m2: 4477
+saved plot True
+saved building True
+saved water True

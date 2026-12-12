@@ -1,0 +1,3 @@
+merge by distance removed 230 vertices
+separated into 3261 objects (1 s)
+exported ./a1/campus_buildings_lod22.obj total 2 s

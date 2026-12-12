@@ -1,0 +1,21 @@
+saved boundary: 1 features ok
+OSM layer points -1 features, 10 fields
+OSM layer lines -1 features, 10 fields
+OSM layer multilinestrings -1 features, 4 fields
+OSM layer multipolygons -1 features, 25 fields
+parking polygons: 186
+roads (lines) clipped: 1772 fields: ['osm_id', 'name', 'highway', 'other_tags', 'Buffered']
+saved roads_lines: 1772 features ok
+buffered   44 lines with 5.0 m  ("highway" IN ('motorway','trunk','primary','primary_link'))
+buffered   39 lines with 3.5 m  ("highway" IN ('tertiary','tertiary_link'))
+buffered  167 lines with 3.0 m  ("highway" IN ('residential','unclassified','living_street'))
+buffered  334 lines with 2.5 m  ("highway" = 'service')
+buffered  146 lines with 2.0 m  ("highway" IN ('cycleway','busway','bus_guideway'))
+buffered   34 lines with 1.5 m  ("highway" IN ('track','bridleway'))
+buffered  626 lines with 1.0 m  ("highway" IN ('footway','path','pedestrian','steps','corridor'))
+not buffered (no road): [(None, 376), ('platform', 6)]
+saved roads_buffered: 1390 features ok
+road surface m2: 377371 parking m2: 95516
+saved parking: 186 features ok
+saved roads_tess: 1 features ok
+saved parking_tess: 1 features ok

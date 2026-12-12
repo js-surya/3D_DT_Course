@@ -1,0 +1,53 @@
+# Track A: initial exercises 01 to 05 (UT campus)
+
+All exercises use the same local origin so the parts line up in Twinmotion:
+
+- x, y: RD New (EPSG:28992) minus **255575, 473875** (the centre of the terrain)
+- z: NAP minus **30.0 m** (ground level on the campus, AHN DTM median around the Horst/Carre 29.8 m and my plot 30.5 m)
+
+| Folder | Exercise | Main outputs |
+|---|---|---|
+| `a1/` | 01 Visualizing existing data | `terrain_dtm_heightmap_16bit.png` (+ `_info.json`), `campus_buildings_lod22.obj` (3261 buildings) |
+| `a2/` | 02 QGIS to Blender | `shapefiles/` (plot, building, water), `aerial_ref.jpg` (+ `.jgw`), `a2_plot.blend` |
+| `a3/` | 03 3D building in Blender | `new_building.fbx`, `a3_building.blend` |
+| `a4/` | 04 OSM to 3D model | `shapefiles/`, `campus_roads.fbx` (roads + parking), `a4_roads.blend` |
+| `a5/` | 05 Twinmotion | to do (see below) |
+| `scripts/` | all steps | PyQGIS and Blender (bpy) scripts, run in the order below |
+
+## Software
+
+- QGIS 4.4 (its own python for the PyQGIS scripts)
+- Blender 5.3 with BlenderGIS (GitHub master zip, installed with Edit > Preferences > Add-ons > Install from Disk)
+- Python 3.12 with rasterio, numpy, pillow (for the heightmap)
+
+## Input data (not in the repo, too big)
+
+- AHN DTM and DSM 0.5 m, PDOK WCS `https://service.pdok.nl/rws/actueel-hoogtebestand-nederland/wcs/v1_0`, coverage `dtm_05m` / `dsm_05m`, bbox 253500,472850,257650,474900 at 1 m, requested in two halves (the WCS allows max 4000 px) and merged with `gdalbuildvrt` / `gdal_translate` into `a1/ahn/dtm_1m.tif` and `dsm_1m.tif`
+- 3D BAG v2025.09.03 OBJ tiles 8-960-664 and 8-968-664 (`https://data.3dbag.nl/v20250903/tiles/8/960/664/8-960-664-obj.zip`), unzipped in `a1/3dbag/`
+- PDOK aerial photo (Actueel_orthoHR), bbox 255400,473300,255850,473600, 1800 x 1200 px (in `a2/`)
+- OSM data: `https://api.openstreetmap.org/api/0.6/map?bbox=6.83867,52.23348,6.87140,52.25006` saved as `a4/osm/campus.osm` (OSM contributors, ODbL)
+
+## Run order
+
+```
+python scripts/a1_heightmap.py dtm                     # and dsm, for comparison
+Blender -b --python scripts/a1_blender_buildings.py
+Blender -b a1/a1_campus_buildings.blend --python scripts/a1_terrain_scene.py   # check scene
+qgis-python scripts/a2_qgis_plot.py
+qgis-python scripts/a2_qgis_map.py
+Blender --python scripts/a2_blender_plot.py            # needs the window (Knife Project)
+Blender -b a2/a2_plot.blend --python scripts/a3_building.py
+qgis-python scripts/a4_qgis_osm_roads.py
+Blender -b --python scripts/a4_blender_roads.py
+Blender -b a1/a1_check_terrain_buildings.blend --python scripts/combined_check.py
+```
+
+`qgis-python` = `/Applications/QGIS-final-4_4_0.app/Contents/MacOS/python` with `QT_QPA_PLATFORM=offscreen`, `PROJ_DATA` (and for A4 `GDAL_DATA`) set to the folders inside the QGIS app. `render_workbench.py` and `gui_screenshot.py` make the screenshots.
+
+## A5 Twinmotion: values for the import
+
+- **Landscape:** `a1/terrain_dtm_heightmap_16bit.png`, largest dimension **4150 m**, amplitude **18.52 m** (DTM NAP 21.8 to 40.3 m). The centre of the landscape is the origin. Its lowest point is NAP 21.8 m, so it has to sit 8.2 m below the zero of the models (z = -8.2 m).
+- **Roads:** `a4/campus_roads.fbx`, exported X forward / Z up, top of the road at z = 0. The guide rotates it -90 degrees after import, check this against the map.
+- **Existing buildings:** `a1/campus_buildings_lod22.obj`, in metres, Z up, ground at about z = 0. The guide scales them by 10000 and rotates 180 degrees for their file; mine are already in metres, so first check the size (a building should be about 10 to 25 m high).
+- **New building:** `a3/new_building.fbx`, footprint x -33 to 115 m, y -425 to -351 m, 24 m high.
+- In the water connection south of the building the terrain needs to be dug out (Sculpt terrain > Dig), see `a2/shapefiles/water.shp`.

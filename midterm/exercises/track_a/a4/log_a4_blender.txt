@@ -1,0 +1,5 @@
+imported roads 20859 faces
+imported parking 3781 faces
+roads after extrude: 39222 verts 61197 faces volume m3 113211
+parking after extrude: 9124 verts 12100 faces volume m3 25759
+exported campus_roads.fbx
