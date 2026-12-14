@@ -2,7 +2,7 @@
 
 ### LIST OF EXERCISES
 
-**Student name:** Surya JS
+**Student name:** Surya Jamuna Rani Subramaniyan (S3664414)
 **Date:** 16 December 2026
 
 The exercises count for 5% of the final grade (results 2% + reflection 3%). Completing the other track as well gives a bonus of +2%.
@@ -58,7 +58,7 @@ The plot in QGIS (plot outline yellow, building ring orange, water blue): [scree
 - **What did you struggle with, and how did you solve it?**
   My first plot reached far to the east and the courtyard became a thin strip, so I made it more compact and used a buffer of -15 m instead of -20 m to keep a bigger courtyard. Knife Project gave me the most trouble. At first it cut nothing, also in top view. It only worked with "Cut Through" on, probably because the water lies in the same plane as the building. Then only one of the two cuts appeared, because I had snapped the corner of the water exactly on the courtyard edge in QGIS. Moving the water 1 cm while cutting fixed it. So the snapping the guide recommends was what made the knife fail.
 - **How useful is it for your own digital twin? Will you use it in your final?**
-  The QGIS part is the most useful for me: buffers, differences and snapping are what I need for the no-fly zones around the hospital and the landing site in my drone corridor. In my final I work in CesiumJS with real coordinates, so I probably will not go through Blender there.
+  The QGIS part is the most useful for me: buffers, differences and snapping are what I need for the areas around roads and buildings that count for the ground risk under the flight path in my drone corridor. In my final I work in CesiumJS with real coordinates, so I probably will not go through Blender there.
 
 ### Exercise A3: Creating a 3D building in Blender
 
@@ -75,7 +75,7 @@ Normals check with Face Orientation (front faces are see-through in Blender 5.3,
 - **What did you struggle with, and how did you solve it?**
   The windows first came out broken, with grey slanted faces between the floors. The floors share their horizontal edges, so every edge was cut twice in different ways. Cutting each edge once fixed it. The bigger problem showed up in the Face Orientation check: parts of the building were red, also after Recalculate Outside. The script had left a hidden floor slab inside the building at every level, because the extrude in bmesh keeps the old faces. After deleting those the whole building was red, so all normals pointed inwards and I flipped them. Two roof faces were also not flat after lowering the roof, so I changed the script to set the roof height exactly. One narrow face at the west corner still shows red in the check.
 - **How useful is it for your own digital twin? Will you use it in your final?**
-  For my drone twin I do not design buildings, but I do need simple models of things that are not in 3D BAG, like the landing platform on the hospital roof. Extruding a footprint per floor is exactly what I would do for that. The normals check is also a lesson: flipped or double faces look fine in a render but cause trouble for line of sight or obstacle checks.
+  For my drone twin I do not design buildings, but I do need simple models of things that are not in 3D BAG, like a drone landing spot at the hospital. Extruding a footprint per floor is exactly what I would do for that. The normals check is also a lesson: flipped or double faces look fine in a render but cause trouble for line of sight or obstacle checks.
 
 ### Exercise A4: OSM to 3D model (road network)
 
@@ -98,11 +98,11 @@ All parts together as a check before Twinmotion (AHN terrain, 3D BAG buildings, 
 
 **Result**
 
-![Exercise A5 result: my new building with water in the courtyard, a row of lindens along the road and the existing 3D BAG buildings, OSM roads and parking on the AHN landscape in Twinmotion](figures/track-a/a5_result.png)
+![Exercise A5 result: my new building with water in the courtyard, rows of lindens along the road and the existing 3D BAG buildings, OSM roads and parking on the AHN landscape in Twinmotion](figures/track-a/a5_result.png)
 
 Short fly around video (10 s, 1280 x 720): [a5_flyaround.mp4](figures/track-a/a5_flyaround.mp4).
 
-The Twinmotion project itself (a5_campus.tm, 36 MB) is not in the repo because of its size; the import values are in [`exercises/track_a/README.md`](exercises/track_a/README.md).
+The Twinmotion project itself (a5_campus.tm, 36 MB) is not in the repo, to keep the repository small; the import values are in [`exercises/track_a/README.md`](exercises/track_a/README.md).
 
 **Reflection**
 
