@@ -32,7 +32,7 @@ Following the backward-chaining methodology of Cárdenas-León et al. (2026a), s
 | :--- | :--- | :--- | :--- |
 | Flyable 3D airspace | Building + canopy height + 15 m buffer | Mask 3DBAG and AHN CHM obstacles in 3D grid | P1 |
 | Ground risk exposure | SORA ground-risk proxy per 25 m cell | Weight BAG functions (schools, homes) and BGT land use | P1 |
-| Airspace restrictions | Exclusion cylinders (MST helipad, EHTW) | Enforce static and toggleable no-fly volumes | P1 |
+| Airspace restrictions | Official UAS geozones (MST, EHTW, Seveso sites) | Apply zone conditions per operation category | P1 |
 | Flight weather gate | Multi-altitude wind, gusts (12.5/15 m/s limit), rain | Poll Open-Meteo API; trigger Go / Hold and energy cost | P1 |
 | Optimal 3D route | 3D waypoints, length, duration, risk breakdown | Run 3D A* over 40-120 m layers with risk/speed slider | P1 |
 | Local turbulence | Leeward wakes behind buildings > 20 m | Rotate 3D wake penalty boxes with live wind direction | P2 |
@@ -56,7 +56,7 @@ Figure 1 shows the four-tier architecture connecting consumed data sources, Post
 - **PDOK AHN WCS & OGC APIs (BAG, BGT):** Queried via Python (`OWSLib` / HTTP) for 0.5 m DTM/DSM elevation rasters and land-use/building-function polygons.
 - **OpenStreetMap Overpass API:** Consumed via `osmnx` for the road-ambulance ETA baseline.
 - **Open-Meteo REST API:** Queried at runtime (`forecast` endpoint) for hourly wind at 10 m, 80 m, and 120 m, gusts, and precipitation.
-- **GoDrone (LVNL):** Visual reference map used to digitize static exclusion polygons around Twente Airport and the MST helipad.
+- **UAS geozones file (Ministry of IenW):** Official Dutch drone zones (ED-318 format) around the MST trauma helicopter landing site, Twente Airport and Seveso sites, with height limits and conditions.
 
 ### Storage and Processing
 Offline preprocessing runs in Python (`geopandas`, `rasterio`, `cjio`, `osmnx`) using a schema-aware ingestion pipeline (Cárdenas-León et al., 2026b). Clipped AOI layers (buildings, canopy obstacles, the 25 m SORA ground-risk grid, the multi-layer 3D voxel graph at `40, 60, 80, 100, 120 m` AGL, and geozones) are stored in **PostgreSQL/PostGIS**. At runtime, a Python routing engine merges PostGIS graph weights with live Open-Meteo data and UI toggles to run 3D A* pathfinding.
@@ -75,7 +75,7 @@ To keep the twin interoperable rather than isolated in a local script, it provid
 
 ## 5. Data Inventory and Intellectual Property
 
-All primary datasets for the Enschede corridor are open and permit public distribution or reproducible retrieval, provided large raw binaries are kept out of git history. Because LVNL retired PDOK's older open "Drone no-fly Zones" layer in favor of the interactive **GoDrone** viewer, those two local airspace reference zones (MST helipad and Twente Airport boundary) are digitized manually from GoDrone with explicit attribution rather than relying on a deprecated endpoint.
+All primary datasets for the Enschede corridor are open and permit public distribution or reproducible retrieval, provided large raw binaries are kept out of git history. PDOK retired its "Drone no-fly zones" service on 30 June 2026, so airspace zones come from the official IenW geozones file. These zones are conditional: MST and Twente Airport exclude only the open category, while Seveso sites need an extra privilege on the operational authorisation.
 
 | Dataset | Source | Format / Access | License | GitHub Sharing Status |
 | :--- | :--- | :--- | :--- | :--- |
@@ -84,7 +84,7 @@ All primary datasets for the Enschede corridor are open and permit public distri
 | Building Functions & Land Use | PDOK BAG & BGT | GeoJSON via OGC API / WFS | CC0 | Open; lightweight AOI extracts stored in `final/data/` |
 | Road Network & POIs | OpenStreetMap | Overpass (`osmnx`) | ODbL | Open with attribution; clipped graph in `final/data/` |
 | Live Wind, Gusts & Rain | Open-Meteo API | JSON REST API | CC-BY 4.0 | Live feed; sample cached responses allowed |
-| Local Airspace Reference | GoDrone (LVNL) | Digitized GeoJSON polygons | Reference | Simplified boundaries documented in `final/data/README.md` |
+| UAS Geozones | Ministry of IenW (ED-318 file v3.7) | JSON (ED-318), clipped to GeoJSON | CC0 | Open; AOI extract and clipping script in `final/` |
 
 All raw downloads (`*.gpkg`, `*.tif`, `*.laz`) and local environment files are ignored in `.gitignore`, and `final/data/README.md` will document exact retrieval steps so the dataset remains fully reproducible.
 
@@ -122,8 +122,8 @@ Figure 3 shows the planned CesiumJS browser interface, designed as an interactiv
 
 The layout divides into four functional zones:
 1. **Top Status Banner:** Displays the live Go / Weather-Hold gate (`FLIGHT CLEARED` or `WEATHER HOLD`), current Open-Meteo telemetry across altitudes, and a switch between live weather and manual simulation override.
-2. **Left Mission and Scenario Panel:** Lets the user select Origin/Destination hubs, switch aircraft wind limits, adjust the **Shortest Time vs. Lowest SORA Risk** weighting slider, toggle dynamic hazards (*MST Trauma Helicopter Active*, *Simulate 14.0 m/s Gust*, *Temporary Event No-Fly Zone*), and toggle 3D map layers.
-3. **Center CesiumJS 3D Viewport:** Streams 3DBAG LoD2.2 buildings over the color-coded SORA ground-risk grid, renders semi-transparent red airspace exclusion cylinders and orange leeward wake zones, and animates a 3D drone along the computed trajectory alongside a dashed OSM road-ambulance baseline. A bottom playback bar switches between **Overview** and **Chase Cam** views.
+2. **Left Mission and Scenario Panel:** Lets the user select Origin/Destination hubs, switch aircraft wind limits, adjust the **Shortest Time vs. Lowest SORA Risk** weighting slider, choose the operation category (specific or open), toggle dynamic hazards (*Simulate 14.0 m/s Gust*, *Temporary Event No-Fly Zone*), and toggle 3D map layers.
+3. **Center CesiumJS 3D Viewport:** Streams 3DBAG LoD2.2 buildings over the color-coded SORA ground-risk grid, renders the official geozones as cylinders (red if closed, amber if conditional) and orange leeward wake zones, and animates a 3D drone along the computed trajectory alongside a dashed OSM road-ambulance baseline. A bottom playback bar switches between **Overview** and **Chase Cam** views.
 4. **Right Safety and Telemetry Panel:** Summarizes drone flight duration versus road ambulance ETA, route length, cruise altitude, minimum obstacle clearance, percentage of high-risk overflight, vertical wind profile (`40/80/120 m`), and direct links to the `pygeoapi` OGC API collections and GeoJSON export.
 
 ---
@@ -156,3 +156,4 @@ Table 3 outlines the weekly schedule from midterm submission through the 22 Janu
 - Biljecki, F., Ledoux, H., & Stoter, J. (2016). An improved LOD specification for 3D building models. *Computers, Environment and Urban Systems*, 59, 25–37.
 - Cárdenas-León, I., Nourian, P., Koeva, M., & Pfeffer, K. (2026a). Where to start with urban digital twins? Backward-chaining key indicators for cross-sector water, heat, and housing impact analysis. *Computers, Environment and Urban Systems*, 131, 102512. https://doi.org/10.1016/j.compenvurbsys.2026.102512
 - Cárdenas-León, I., Koeva, M., Nourian, P., & Pfeffer, K. (2026b). From planning question to spatial database: A geospatial data scheme-aware importer for urban digital twins. *ISPRS Annals of the Photogrammetry, Remote Sensing and Spatial Information Sciences*, XII-4/W2-2026, 33–40. https://doi.org/10.5194/isprs-annals-XII-4-W2-2026-33-2026
+- Ministerie van Infrastructuur en Waterstaat. (2026). *ED318zoneringsbestand v3.7* (UAS geographical zones, valid from 26 November 2026) [Data set]. https://www.luchtvaartindetoekomst.nl/onderwerpen/o/onbemande-luchtvaart
