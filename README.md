@@ -2,6 +2,10 @@
 
 Course project for *3D Modelling for City Digital Twins (2026)* at ITC, University of Twente.
 
+- **Name:** Surya Jamuna Rani Subramaniyan
+- **Student number:** S3664414
+- **Case study:** 3D medical drone corridor between the University of Twente and Medisch Spectrum Twente (MST), Enschede
+
 ## Overview
 
 This repository contains the planning documentation, architecture diagrams, and prototype implementation for a 3D urban digital twin that evaluates and simulates Beyond Visual Line of Sight (BVLOS) medical drone corridors between **University of Twente / Kennispark** and **Medisch Spectrum Twente (MST) Hospital** in Enschede, Netherlands.
