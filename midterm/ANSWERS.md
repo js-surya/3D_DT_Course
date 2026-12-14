@@ -7,7 +7,7 @@ The case study area is an urban-to-peri-urban corridor in Enschede, the Netherla
 This corridor was selected for three practical reasons:
 
 1. **Morphological and risk contrast:** Within a compact footprint, the route crosses open campus grounds, parks, water bodies, mid-rise residential blocks with schools, and dense inner-city buildings such as Alphatoren and the MST hospital complex. This creates meaningful trade-offs between shortest distance and ground-risk avoidance.
-2. **Real operational context:** Enschede has active aviation and medical infrastructure—specifically MST's trauma helicopter pad and nearby Twente Airport (EHTW)—alongside recent municipal and hospital trials on urban drone detection.
+2. **Real operational context:** Enschede has active aviation and medical infrastructure, specifically MST's trauma helicopter pad and nearby Twente Airport (EHTW), alongside recent municipal and hospital trials on urban drone detection.
 3. **Feasibility within nine weeks:** A 15 km2 AOI is small enough that 3D building datasets, 0.5 m elevation rasters, and a 3D routing grid can be processed, stored, and queried interactively on standard hardware without needing cloud compute clusters.
 
 ---
@@ -59,7 +59,7 @@ Figure 1 shows the four-tier architecture connecting consumed data sources, Post
 - **GoDrone (LVNL):** Visual reference map used to digitize static exclusion polygons around Twente Airport and the MST helipad.
 
 ### Storage and Processing
-Offline preprocessing runs in Python (`geopandas`, `rasterio`, `cjio`, `osmnx`) using a schema-aware ingestion pipeline (Cárdenas-León et al., 2026b). Clipped AOI layers—buildings, canopy obstacles, the 25 m SORA ground-risk grid, the multi-layer 3D voxel graph (`40, 60, 80, 100, 120 m` AGL), and geozones—are stored in **PostgreSQL/PostGIS**. At runtime, a Python routing engine merges PostGIS graph weights with live Open-Meteo data and UI toggles to run 3D A* pathfinding.
+Offline preprocessing runs in Python (`geopandas`, `rasterio`, `cjio`, `osmnx`) using a schema-aware ingestion pipeline (Cárdenas-León et al., 2026b). Clipped AOI layers (buildings, canopy obstacles, the 25 m SORA ground-risk grid, the multi-layer 3D voxel graph at `40, 60, 80, 100, 120 m` AGL, and geozones) are stored in **PostgreSQL/PostGIS**. At runtime, a Python routing engine merges PostGIS graph weights with live Open-Meteo data and UI toggles to run 3D A* pathfinding.
 
 ### Provided Services and Standards
 To keep the twin interoperable rather than isolated in a local script, it provides three standard-based interfaces:
@@ -109,7 +109,7 @@ Figure 2 illustrates the two-stage workflow separating offline spatial preparati
 
 In the **offline stage**, datasets are clipped to the UT-MST bounding box in `EPSG:28992`. Building heights (3DBAG LoD2.2) and tree heights (AHN `DSM - DTM`) form the obstacle surface, while BAG building functions and BGT land cover produce a 25 m SORA Ground-Risk Cost grid. Together these build a discrete **3D voxel graph** across five altitude layers (`40, 60, 80, 100, 120 m` AGL), blocking cells inside obstacles or static airspace buffers plus a 15 m clearance margin.
 
-In the **runtime stage**, FastAPI pulls live wind vectors (`10, 80, 120 m`), gusts, and precipitation from Open-Meteo. A **Go / Weather-Hold gate** checks gusts against the selected drone limit (12.5 m/s Avy Aera or 15.0 m/s RigiTech Eiger); if exceeded, it triggers a Weather Hold and outputs the OSM ambulance route. Otherwise, tall buildings (> 20 m) project leeward wake boxes along the live wind direction—a fast geometric proxy chosen over full 3D CFD, which cannot recompute interactively per web request. Active UI hazards are applied, and **3D A\*** minimizes weighted ground risk, headwind penalty, and distance, streaming the result via `FastAPI` and `pygeoapi` to `CesiumJS`.
+In the **runtime stage**, FastAPI pulls live wind vectors (`10, 80, 120 m`), gusts, and precipitation from Open-Meteo. A **Go / Weather-Hold gate** checks gusts against the selected drone limit (12.5 m/s Avy Aera or 15.0 m/s RigiTech Eiger); if exceeded, it triggers a Weather Hold and outputs the OSM ambulance route. Otherwise, tall buildings (> 20 m) project leeward wake boxes along the live wind direction. This is a fast geometric proxy chosen over full 3D CFD, which cannot recompute interactively per web request. Active UI hazards are applied, and **3D A\*** minimizes weighted ground risk, headwind penalty, and distance, streaming the result via `FastAPI` and `pygeoapi` to `CesiumJS`.
 
 ---
 
