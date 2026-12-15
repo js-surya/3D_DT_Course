@@ -14,7 +14,7 @@
 | What is the goal of the Digital Twin? | Support energy saving and renewable energy in the building stock of Helsinki (City of Helsinki, 2020). |
 | What questions can it answer? | How much sun does this building get per month? What is its expected heating demand until 2050? |
 | What is positive? | It answers a concrete question per building, and part of the input data is open. |
-| What would you have done differently? | Show for each value if it is measured or calculated. |
+| What would you have done differently? | Open with one energy layer switched on. Now it starts with plain white buildings, and the solar calculation is on a separate page. |
 | Who are the target audience and stakeholders? | Property owners, city planners and energy saving companies. |
 | How are outcomes measured? | Energy indicators per building, such as heat and electricity use and solar radiation. |
 
@@ -24,12 +24,12 @@
 
 | Question | Answer |
 | --- | --- |
-| What is the goal of the Digital Twin? | Share urban planning data with citizens and show new developments in 3D (City of Amsterdam, n.d.). |
-| What questions can it answer? | Are solar panels visible on a historic building? How does a new plan fit in its surroundings? |
-| What is positive? | Open source and reusable, also by other cities. Users can add their own WMS or 3D Tiles layers. |
+| What is the goal of the Digital Twin? | Share urban planning data with citizens and show new developments in 3D (Twin4Resilience, n.d.). |
+| What questions can it answer? | Are solar panels visible on a historic building? Where does the shadow of a new building fall at a given time? |
+| What is positive? | Open source and reusable, also by other cities. Users can add their own data layers (Netherlands3D, n.d.). |
 | What would you have done differently? | Start from one user question. A general viewer leaves the analysis to the user. |
 | Who are the target audience and stakeholders? | Urban planners, citizens, developers and architects. |
-| How are outcomes measured? | By testing its usability in the different phases of urban planning. |
+| How are outcomes measured? | I found no public indicators. The Twin4Resilience pilot plans to test its usability in the different phases of urban planning. |
 
 ## 1. Decision Making
 
@@ -37,7 +37,7 @@
 
 **Study case:** 3D medical drone corridor between the University of Twente (UT) / Kennispark and the Medisch Spectrum Twente (MST) hospital in Enschede.
 
-The area is about 5 by 3 km. I chose it because the route crosses open campus, water, the Twekkelerveld neighbourhood with schools, and the dense city centre, so the shortest route is not always the safest. MST has a trauma helicopter and Twente Airport (EHTW) is close, so there are real airspace rules. It is also small enough to process on a laptop in nine weeks.
+The area is about 5 by 3 km. I chose it because the route crosses open campus, water, the Twekkelerveld neighbourhood with schools, and the dense city centre, so the shortest route is not always the safest. MST has a trauma helicopter landing site and Twente Airport (EHTW) is close, so there are real airspace rules. It is also small enough to process on a laptop in nine weeks.
 
 **What is your Digital Twin goal?**
 
@@ -196,5 +196,6 @@ The twin uses 3DBAG **LoD2.2** plus tree heights from AHN. A higher LoD only hel
 - Cárdenas-León, I., Nourian, P., Koeva, M., & Pfeffer, K. (2026a). Where to start with urban digital twins? Backward-chaining key indicators for cross-sector water, heat, and housing impact analysis. *Computers, Environment and Urban Systems*, 131, 102512. https://doi.org/10.1016/j.compenvurbsys.2026.102512
 - Cárdenas-León, I., Koeva, M., Nourian, P., & Pfeffer, K. (2026b). From planning question to spatial database: A geospatial data scheme-aware importer for urban digital twins. *ISPRS Annals of the Photogrammetry, Remote Sensing and Spatial Information Sciences*, XII-4/W2-2026, 33–40. https://doi.org/10.5194/isprs-annals-XII-4-W2-2026-33-2026
 - Ministerie van Infrastructuur en Waterstaat. (2026). *ED318zoneringsbestand v3.7* (UAS geographical zones, valid from 26 November 2026) [Data set]. https://www.luchtvaartindetoekomst.nl/onderwerpen/o/onbemande-luchtvaart
-- City of Amsterdam. (n.d.). *3D Amsterdam*. Twin4Resilience, Interreg North-West Europe. https://t4r.nweurope.eu/city-of-amsterdam
 - City of Helsinki. (2020). *Helsingin Energia- ja ilmastoatlas* [Showcase]. Helsinki Region Infoshare. https://hri.fi/data/en/showcase/helsingin-energia-ja-ilmastoatlas
+- Netherlands3D. (n.d.). *Wat is Netherlands3D?* https://netherlands3d.eu/docs/functionaliteiten/wat-is-netherlands3d/
+- Twin4Resilience. (n.d.). *City of Amsterdam*. Interreg North-West Europe. https://t4r.nweurope.eu/city-of-amsterdam
