@@ -148,6 +148,8 @@ The planner picks a start, a destination, a drone and the operation category on 
 
 A route with numbers the planner can use in the authorisation request, a clear reason when a flight is not possible, and a comparison with the road. Others can load the same layers through the API.
 
+The twin supports planning and does not replace the ILT authorisation. The ground risk is a simple score, not a full SORA, the wakes are simplified boxes, and the weather is a forecast, not a measurement on the route.
+
 ## 5. Architecture
 
 ![System Architecture](figures/architecture.png)
