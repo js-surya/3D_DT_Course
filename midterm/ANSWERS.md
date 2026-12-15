@@ -112,7 +112,7 @@ All layers are clipped to the same area in RD New (EPSG:28992) and meet in one 3
 
 **Offline:** Python scripts clip the data and store it in PostGIS, following the schema-aware import of Cárdenas-León et al. (2026b). Tree height is DSM minus DTM outside the buildings. The result is a 25 m ground risk grid and a 3D grid with flight layers at 40, 60, 80, 100 and 120 m. Cells inside obstacles plus 15 m clearance are blocked. The 15 m is my own starting value.
 
-**At runtime:** FastAPI gets the weather from Open-Meteo. If gusts are above the limit of the selected drone (12.5 m/s Avy Aera, 15 m/s RigiTech Eiger), the twin shows a Weather Hold and the road route. Otherwise 3D A* finds the route with the lowest mix of risk, headwind and distance. Wakes behind tall buildings are simple boxes, because a full CFD wind model is too slow for a web request.
+**At runtime:** FastAPI gets the weather from Open-Meteo. If gusts are above the limit of the selected drone (Avy Aera 30 knots or 15.4 m/s, RigiTech Eiger 15 m/s; Avy, n.d.; RigiTech, n.d.), the twin shows a Weather Hold and the road route. Otherwise 3D A* finds the route with the lowest mix of risk, headwind and distance. Wakes behind tall buildings are simple boxes, because a full CFD wind model is too slow for a web request.
 
 ### 3.3 Flowchart
 
@@ -193,6 +193,7 @@ The twin uses 3DBAG **LoD2.2** plus tree heights from AHN. A higher LoD only hel
 
 ## References
 
+- Avy. (n.d.). *Aera*. https://avy.eu/product/aera
 - Biljecki, F., Stoter, J., Ledoux, H., Zlatanova, S., & Çöltekin, A. (2015). Applications of 3D city models: State of the art review. *ISPRS International Journal of Geo-Information*, 4(4), 2842–2889.
 - Biljecki, F., Ledoux, H., & Stoter, J. (2016). An improved LOD specification for 3D building models. *Computers, Environment and Urban Systems*, 59, 25–37.
 - Cárdenas-León, I., Nourian, P., Koeva, M., & Pfeffer, K. (2026a). Where to start with urban digital twins? Backward-chaining key indicators for cross-sector water, heat, and housing impact analysis. *Computers, Environment and Urban Systems*, 131, 102512. https://doi.org/10.1016/j.compenvurbsys.2026.102512
@@ -200,4 +201,5 @@ The twin uses 3DBAG **LoD2.2** plus tree heights from AHN. A higher LoD only hel
 - Ministerie van Infrastructuur en Waterstaat. (2026). *ED318zoneringsbestand v3.7* (UAS geographical zones, valid from 26 November 2026) [Data set]. https://www.luchtvaartindetoekomst.nl/onderwerpen/o/onbemande-luchtvaart
 - City of Helsinki. (2020). *Helsingin Energia- ja ilmastoatlas* [Showcase]. Helsinki Region Infoshare. https://hri.fi/data/en/showcase/helsingin-energia-ja-ilmastoatlas
 - Netherlands3D. (n.d.). *Wat is Netherlands3D?* https://netherlands3d.eu/docs/functionaliteiten/wat-is-netherlands3d/
+- RigiTech. (n.d.). *Eiger*. https://rigi.tech/eiger
 - Twin4Resilience. (n.d.). *City of Amsterdam*. Interreg North-West Europe. https://t4r.nweurope.eu/city-of-amsterdam
