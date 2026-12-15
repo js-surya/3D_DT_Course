@@ -26,6 +26,8 @@ The exercises count for 5% of the final grade (results 2% + reflection 3%). Comp
 
 ## Track A – no programming
 
+The exercises follow the course guides by Dr Mila Koeva and Guus Verweij (web version by Saurabh Bhagchandani and Iván Cárdenas-León, 2026).
+
 ### Exercise A1: Visualizing existing data (AHN terrain and 3D BAG buildings)
 
 **Result**
@@ -71,7 +73,7 @@ Normals check with Face Orientation (front faces are see-through in Blender 5.3,
 **Reflection**
 
 - **What did you do?**
-  I continued with the ring from A2 and made a Carre-like building: 4 floors around the courtyard, the north wing 2 floors higher, and no ground floor where the water goes under the building. For the windows I split the walls into parts of about 3 m, made an inset and pushed the glass in. The roofs got a parapet and the west side a glass entrance. I used five materials and exported it as FBX. I wrote it as a script, because I changed the design a few times.
+  I continued with the ring from A2 and made a Carre-like building: 4 floors around the courtyard, the north wing 2 floors higher, and no ground floor where the water goes under the building. For the windows I split the walls into parts of about 3 m, made an inset and pushed the glass in. The roofs got a parapet and the west side a glass entrance. I used five materials and exported it as FBX. I used a script for this, because the design changed a few times.
 - **What did you struggle with, and how did you solve it?**
   The windows first came out broken, with grey slanted faces between the floors. The floors share their horizontal edges, so every edge was cut twice in different ways. Cutting each edge once fixed it. The bigger problem showed up in the Face Orientation check: parts of the building were red, also after Recalculate Outside. The script had left a hidden floor slab inside the building at every level, because the extrude in bmesh keeps the old faces. After deleting those the whole building was red, so all normals pointed inwards and I flipped them. Two roof faces were also not flat after lowering the roof, so I changed the script to set the roof height exactly. One narrow face at the west corner still shows red in the check.
 - **How useful is it for your own digital twin? Will you use it in your final?**
@@ -109,13 +111,15 @@ The Twinmotion project itself (a5_campus.tm, 36 MB) is not in the repo, to keep 
 - **What did you do?**
   I put all parts from A1 to A4 together in Twinmotion 2026.1: the landscape from my DTM heightmap (4033 m, amplitude 2 m so the flat roads stay above the terrain), the roads and parking, the 3D BAG buildings and my new building. Later I dug out the courtyard and filled it with water, added two rows of lindens, some painted tree groups and a bicycle path, and made an image and a 10 s video.
 - **What did you struggle with, and how did you solve it?**
-  Every file behaved differently. The OBJ buildings came in 100 times too small, so I needed the 10000 % scale from the guide after all, and the 90 degree rotation from the guide turned my roads into a standing wall, so I set it back to 0. My own building was on the other side of the origin than in Blender because the y axis flips on import, so I compared it with my A4 check render to be sure nothing was mirrored. For the trees, Scatter filled the whole map, also the roofs, so I deleted it and painted a few groups by hand. The water took longest: after digging the courtyard the first video still showed grass. It turned out every video keyframe remembers which objects are hidden, and the water was hidden in all of them, so I had to switch it on per keyframe.
+  Every file behaved differently. The OBJ buildings came in 100 times too small, so I needed the 10000 % scale from the guide after all, and the 90 degree rotation from the guide turned my roads into a standing wall, so I set it back to 0. My own building was on the other side of the origin than in Blender because the y axis flips on import, so I compared it with my A4 check render to be sure nothing was mirrored. For the trees, Scatter filled the whole map, also the roofs, so I deleted it and painted a few groups instead. The water took longest: after digging the courtyard the first video still showed grass. It turned out every video keyframe remembers which objects are hidden, and the water was hidden in all of them, so I had to switch it on per keyframe.
 - **How useful is it for your own digital twin? Will you use it in your final?**
   Only partly. It shows nicely how a new building fits on the campus, and a fly through from the UT to MST could show the hospital where the drone flies. But it has no live data and no queries, and my final will be a web viewer, so at most I would use it for one presentation video. What I keep is checking every import against a known reference.
 
 ---
 
 ## Track B – advanced
+
+B1 uses the workbook and starter scripts by Rakibun Athid, and B2 the workshop and starter code by Joan Njoroge (both twinlink.eu / University of Twente; web versions by Saurabh Bhagchandani and Iván Cárdenas-León, 2026).
 
 ### Exercise B1: Cross-domain digital twin
 
@@ -162,6 +166,8 @@ Code: [`exercises/b2_sensor_twin/`](exercises/b2_sensor_twin/).
 
 ## How I used AI
 
-- **Which tools and for what:** I used Claude (Claude Code in the terminal) mainly to write the Python scripts, so the coding went faster. The ideas and the steps come from the exercise guides; the AI helped me turn them into scripts that work on my Mac. The scripts are in [`exercises/track_a/scripts/`](exercises/track_a/scripts/).
-- **Example:** I work on a Mac and TerreSculptor, which the guide uses in exercise A1, only runs on Windows. So I asked for a Python script that does the same thing as TerreSculptor: read the AHN raster, fill the no-data holes, cut it to 4033 x 2017 px and save it as a 16 bit grayscale PNG for Twinmotion. It wrote `a1_heightmap.py` with rasterio, numpy and Pillow. I ran it, opened the PNG and checked the size and height range against the AHN data before I used it.
-- **Where it was wrong or not useful:** The first version of the script made the heightmap from the DSM, like the guide, and that put the trees and buildings into the terrain. I only saw this when I put the 3D BAG buildings on top, so I switched it to the DTM. The first heightmap was also squeezed to 4033 px from an area of about 4150 m, so one pixel was not 1 m and the landscape size I typed in Twinmotion did not match. I fixed the script to cut exactly 4033 x 2017 m at 1 m per pixel. So I learned to check every output myself instead of trusting it.
+I used Claude to make some steps easier, mostly by writing Python scripts for QGIS and Blender. For example, TerreSculptor in exercise A1 only runs on Windows and I have a Mac. So I used a script with the rasterio library that does the same thing: it fills the no-data holes, cuts the AHN raster to 4033 x 2017 px and saves it as a 16 bit PNG.
+
+I also used it for some steps in Twinmotion (A5), for code in Track B and for help with the text of my reflections and plan.
+
+It was not always right. The first heightmap was made from the DSM, so the trees and buildings were in the terrain, and I had to change it to the DTM.

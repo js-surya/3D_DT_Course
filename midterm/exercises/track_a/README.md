@@ -64,3 +64,7 @@ The notes I wrote before the import:
 - **Existing buildings:** `a1/campus_buildings_lod22.obj`, in metres, Z up, ground at about z = 0. The guide scales them by 10000 and rotates 180 degrees for their file; mine are already in metres, so first check the size (a building should be about 10 to 25 m high).
 - **New building:** `a3/new_building.fbx`, footprint x -33 to 115 m, y -425 to -351 m, 24 m high.
 - In the water connection south of the building the terrain needs to be dug out (Sculpt terrain > Dig), see `a2/shapefiles/water.shp`.
+
+## Credits
+
+Based on the course guides by Dr Mila Koeva and Guus Verweij (University of Twente).

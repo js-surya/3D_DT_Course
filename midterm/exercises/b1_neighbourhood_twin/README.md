@@ -47,3 +47,7 @@ Print layout (uses the Python inside QGIS):
 - AHN DSM and DTM 0.5 m via PDOK WCS (CC0)
 - PVGIS 5.3 (EU JRC)
 - Bus stops and charging points: © OpenStreetMap contributors, ODbL. The OSM layers in the GeoPackage stay under the ODbL.
+
+## Credits
+
+Based on the course workbook and starter scripts by Rakibun Athid (twinlink.eu / University of Twente), October 2026.

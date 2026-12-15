@@ -26,3 +26,7 @@ Then open http://127.0.0.1:8000/ (the twin) and http://127.0.0.1:8000/docs (the 
 ## Data
 
 RIVM Samen Meten (https://api-samenmeten.rivm.nl/v1.0), public, no API key. Map: © OpenStreetMap contributors (ODbL).
+
+## Credits
+
+Based on the workshop and starter code by Joan Njoroge (twinlink.eu / University of Twente).
