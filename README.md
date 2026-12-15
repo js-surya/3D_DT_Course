@@ -5,6 +5,8 @@ Course project for *3D Modelling for City Digital Twins (2026)* at ITC, Universi
 - **Name:** Surya Jamuna Rani Subramaniyan
 - **Student number:** S3664414
 - **Case study:** 3D medical drone corridor between the University of Twente and Medisch Spectrum Twente (MST), Enschede
+- **Midterm plan:** [midterm/ANSWERS.md](midterm/ANSWERS.md)
+- **Midterm exercises (Track A and B):** [midterm/EXERCISES.md](midterm/EXERCISES.md)
 
 ## Overview
 
@@ -35,6 +37,6 @@ The twin integrates 3D building geometry (3DBAG LoD2.2), terrain and tree canopy
 ## Status
 
 - [x] Midterm plan (`midterm/ANSWERS.md`) and diagrams (`midterm/figures/`)
-- [ ] Midterm exercises (`midterm/EXERCISES.md`)
+- [x] Midterm exercises (`midterm/EXERCISES.md`)
 - [ ] Final prototype implementation (`final/code/`)
 - [ ] Final documentation and presentation (`final/ANSWERS.md`)
