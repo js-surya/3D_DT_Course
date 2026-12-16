@@ -49,9 +49,13 @@ Heightmap (16 bit PNG, 4033 x 2017 px = 4033 x 2017 m, contrast stretched for th
 
 **Result**
 
+![Exercise A2 result: building ring with the water in the courtyard and the connection to the pond in Blender, top view on the PDOK aerial photo](figures/track-a/a2_blender_water.png)
+
+The same view with the water hidden, so the two cuts from Knife Project are visible in the south side of the ring:
+
 ![Exercise A2 result: building ring after Knife Project in Blender, top view on the PDOK aerial photo as reference image, water hidden](figures/track-a/a2_result.png)
 
-The plot in QGIS (plot outline yellow, building ring orange, water blue): [screenshot](figures/track-a/a2_qgis_plot.png). The same Blender view with the water visible: [screenshot](figures/track-a/a2_blender_water.png). Shapefiles, Blender file and scripts: [`exercises/track_a/a2/`](exercises/track_a/a2/).
+The plot in QGIS (plot outline yellow, building ring orange, water blue): [screenshot](figures/track-a/a2_qgis_plot.png). Shapefiles, Blender file and scripts: [`exercises/track_a/a2/`](exercises/track_a/a2/).
 
 **Reflection**
 
