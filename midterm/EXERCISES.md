@@ -18,7 +18,7 @@ The exercises count for 5% of the final grade (results 2% + reflection 3%). Comp
 
 ## Chosen track
 
-- [x] **Track A – no programming:** the 5 initial exercises
+- [ ] **Track A – no programming:** the 5 initial exercises
 - [x] **Track B – advanced (programming needed):** cross-domain digital twin and sensor data integration
 - [x] **Bonus:** I completed both tracks
 
