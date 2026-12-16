@@ -18,7 +18,7 @@ The exercises count for 5% of the final grade (results 2% + reflection 3%). Comp
 
 ## Chosen track
 
-- [x] **Track A – no programming:** the 5 initial exercises
+- [ ] **Track A – no programming:** the 5 initial exercises
 - [x] **Track B – advanced (programming needed):** cross-domain digital twin and sensor data integration
 - [x] **Bonus:** I completed both tracks
 
@@ -172,6 +172,6 @@ Code: [`exercises/b2_sensor_twin/`](exercises/b2_sensor_twin/).
 
 I used Claude to make some steps easier, mostly by writing Python scripts for QGIS and Blender. For example, TerreSculptor in exercise A1 only runs on Windows and I have a Mac. So I used a script with the rasterio library that does the same thing: it fills the no-data holes, cuts the AHN raster to 4033 x 2017 px and saves it as a 16 bit PNG.
 
-I also used it for some steps in Twinmotion (A5), for code in Track B and for help with the text of my reflections and plan, and the plan figures.
+I also used it for some steps in Twinmotion (A5), for code in Track B, and the plan figures.
 
 It was not always right. The first heightmap was made from the DSM, so the trees and buildings were in the terrain, and I had to change it to the DTM.
