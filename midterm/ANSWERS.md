@@ -100,7 +100,7 @@ I worked backwards from the planner's decision to indicators and functions (Cár
 | Wind, gusts and rain | Weather gate and route cost | Yes, live forecast | Open, CC BY 4.0 | [Open-Meteo](https://open-meteo.com) | JSON REST API |
 | UAS geozones | Airspace rules | Yes | Open, CC0 | [Ministry of IenW](https://www.luchtvaartindetoekomst.nl/onderwerpen/o/onbemande-luchtvaart) | ED-318 JSON file v3.7 |
 
-All data may be shared with attribution. Large raw files stay out of GitHub with `.gitignore`; the repository has the small extracts and the steps to download the rest. PDOK stopped its drone zone service on 30 June 2026, so I use the official IenW file. MST and Twente Airport only exclude the open category, while Seveso sites need an extra privilege.
+All data may be shared with attribution. For OpenStreetMap (ODbL), a database made from its data must also keep the same licence. Large raw files stay out of GitHub with `.gitignore`; the repository has the small extracts and the steps to download the rest. PDOK stopped its drone zone service on 30 June 2026, so I use the official IenW file. MST and Twente Airport only exclude the open category, while Seveso sites need an extra privilege.
 
 ## 3. Process and Analysis
 

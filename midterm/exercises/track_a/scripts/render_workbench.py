@@ -1,6 +1,7 @@
 """Render a .blend file with the Workbench engine (headless) for a result screenshot.
-  Blender --background file.blend --python render_workbench.py -- out.png color_mode cam_x cam_y cam_z target_x target_y target_z [lens]
+  Blender --background file.blend --python render_workbench.py -- out.png color_mode cam_x cam_y cam_z target_x target_y target_z [lens] [light_x light_y light_z]
 color_mode: RANDOM (one colour per object), MATERIAL or OBJECT
+light: optional light direction (y is up), a higher y gives shorter shadows
 """
 import sys
 import bpy
@@ -18,6 +19,8 @@ scene.display.shading.light = "STUDIO"
 scene.display.shading.color_type = mode
 scene.display.shading.show_cavity = True
 scene.display.shading.show_shadows = True
+if len(args) > 11:
+    scene.display.light_direction = Vector(tuple(float(a) for a in args[9:12])).normalized()
 scene.render.resolution_x, scene.render.resolution_y = 1920, 1080
 scene.render.film_transparent = False
 world = bpy.data.worlds.new("bg") if not scene.world else scene.world
