@@ -106,7 +106,9 @@ All parts together as a check before Twinmotion (AHN terrain, 3D BAG buildings, 
 
 ![Exercise A5 result: my new building with water in the courtyard, rows of lindens along the road and the existing 3D BAG buildings, OSM roads and parking on the AHN landscape in Twinmotion](figures/track-a/a5_result.png)
 
-Short fly around video (10 s, 1280 x 720): [a5_flyaround.mp4](figures/track-a/a5_flyaround.mp4).
+Fly around video, newer version with more realistic materials (10 s, 1920 x 1080, added on 16 December after the deadline): [a5_flyaround_v2.mp4](figures/track-a/a5_flyaround_v2.mp4).
+
+First version, as submitted (10 s, 1280 x 720): [a5_flyaround.mp4](figures/track-a/a5_flyaround.mp4).
 
 The Twinmotion project itself (a5_campus.tm, 36 MB) is not in the repo, to keep the repository small; the import values are in [`exercises/track_a/README.md`](exercises/track_a/README.md).
 
